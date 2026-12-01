@@ -1,0 +1,6 @@
+{
+  "name": "AegisGrid AI — India & Tamil Nadu Disaster Assessment",
+  "description": "ISRO NavIC-georeferenced pan-India and Tamil Nadu multi-agent disaster assessment, multi-mode COP/Technical/Situational maps, and emergency dispatch system.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

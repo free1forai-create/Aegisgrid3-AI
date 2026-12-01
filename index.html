@@ -1,0 +1,3098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AegisGrid AI — India &amp; Tamil Nadu Disaster Assessment &amp; Emergency Response System</title>
+  <meta name="description" content="ISRO NavIC-georeferenced 3-agent disaster assessment, COP/Technical/Situational Awareness maps, and bilingual Tamil/English emergency dispatch for India and Tamil Nadu." />
+  <meta property="og:title" content="AegisGrid AI — India &amp; Tamil Nadu Disaster Assessment" />
+  <meta property="og:description" content="ISRO NavIC-georeferenced multi-agent disaster assessment, multi-mode tactical mapping, and emergency response console for India." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <!-- Fonts with clean system fallback -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous" />
+
+  <!-- Tailwind CSS CDN with offline fallback rules below -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    if (window.tailwind) {
+      window.tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+              mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace']
+            }
+          }
+        }
+      };
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-canvas: #090e1a;
+      --bg-surface: #111827;
+      --bg-elevated: #162032;
+      --border-hairline: rgba(148, 163, 184, 0.18);
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --accent-sky: #38bdf8;
+      --accent-blue: #0284c7;
+      --critical: #ef4444;
+      --high: #f59e0b;
+      --moderate: #38bdf8;
+      --nominal: #10b981;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Accessibility: Skip Link & Focus Outlines */
+    .skip-link {
+      position: absolute;
+      left: 1rem;
+      top: -100px;
+      z-index: 9999;
+      background: #0284c7;
+      color: #ffffff;
+      padding: 0.625rem 1rem;
+      border-radius: 0.375rem;
+      font-weight: 600;
+      font-size: 0.875rem;
+      text-decoration: none;
+      transition: top 150ms ease;
+    }
+
+    .skip-link:focus {
+      top: 0.75rem;
+      outline: 2px solid #f8fafc;
+      outline-offset: 2px;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent-sky);
+      outline-offset: 2px;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .aegis-shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 0 1.25rem;
+    }
+
+    .aegis-surface {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 0.625rem;
+    }
+
+    .aegis-elevated {
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-hairline);
+      border-radius: 0.5rem;
+    }
+
+    .aegis-input {
+      width: 100%;
+      background-color: #0b1220;
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 0.45rem;
+      padding: 0.55rem 0.75rem;
+      font-size: 0.875rem;
+      line-height: 1.4;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+
+    .aegis-input:hover {
+      border-color: rgba(56, 189, 248, 0.55);
+    }
+
+    .aegis-btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background-color: #0284c7;
+      color: #ffffff;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 0.45rem;
+      padding: 0.55rem 1.1rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 150ms ease, transform 120ms ease;
+    }
+
+    .aegis-btn-primary:hover {
+      background-color: #0369a1;
+    }
+
+    .aegis-btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    .aegis-btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      background-color: #162032;
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 0.45rem;
+      padding: 0.5rem 0.9rem;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .aegis-btn-secondary:hover {
+      background-color: #1e293b;
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #ffffff;
+    }
+
+    .aegis-btn-secondary[aria-pressed="true"] {
+      background-color: #0c223d;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+
+    .aegis-btn-sector {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      background-color: #0d1526;
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 0.5rem;
+      padding: 0.7rem 0.85rem;
+      cursor: pointer;
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+
+    .aegis-btn-sector:hover {
+      border-color: rgba(56, 189, 248, 0.5);
+      background-color: #131d33;
+    }
+
+    .aegis-btn-sector[aria-pressed="true"] {
+      background-color: #0c223d;
+      border-color: #38bdf8;
+      color: #f8fafc;
+    }
+
+    .aegis-seg-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+      padding: 0.25rem;
+      background-color: #0b1220;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 0.5rem;
+    }
+
+    .aegis-seg-btn {
+      padding: 0.42rem 0.85rem;
+      border-radius: 0.35rem;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+    }
+
+    .aegis-seg-btn:hover {
+      color: #ffffff;
+      background-color: rgba(30, 41, 59, 0.75);
+    }
+
+    .aegis-seg-btn[aria-pressed="true"] {
+      background-color: #0284c7;
+      color: #ffffff;
+      border-color: rgba(56, 189, 248, 0.5);
+    }
+
+    #tactical-canvas {
+      display: block;
+      width: 100%;
+      height: 400px;
+      background-color: #060b14;
+      border-radius: 0.45rem;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      cursor: crosshair;
+    }
+
+    #india-map {
+      width: 100%;
+      height: 400px;
+      background-color: #070d18;
+      border-radius: 0.45rem;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      position: relative;
+      overflow: hidden;
+      z-index: 1;
+    }
+
+    /* Dark theme refinement for Leaflet controls & popups */
+    .leaflet-container {
+      background: #070d18;
+      font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+    }
+
+    .leaflet-popup-content-wrapper,
+    .leaflet-popup-tip {
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    }
+
+    .leaflet-popup-close-button {
+      color: #cbd5e1 !important;
+    }
+
+    .leaflet-bar a {
+      background-color: #0f172a !important;
+      color: #f8fafc !important;
+      border-bottom-color: rgba(148, 163, 184, 0.25) !important;
+    }
+
+    .leaflet-bar a:hover {
+      background-color: #1e293b !important;
+    }
+
+    .aegis-tooltip-dark {
+      background: rgba(9, 14, 26, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #f8fafc;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      padding: 2px 6px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Grid fallbacks when Tailwind CDN is unavailable offline */
+    .grid-cols-fallback-2 {
+      display: grid;
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+
+    @media (min-width: 1024px) {
+      .grid-cols-fallback-2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .grid-cols-fallback-3 {
+      display: grid;
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    @media (min-width: 900px) {
+      .grid-cols-fallback-3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-[#090e1a] text-slate-100 antialiased selection:bg-sky-500/30 selection:text-white">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <!-- Top Bar Contract: Brand wordmark — 4 single-line links — 1 primary CTA -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/90 bg-[#090e1a]/95 backdrop-blur-sm">
+    <div class="aegis-shell flex items-center justify-between gap-8 py-3.5">
+      <a href="#mission-control" class="text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0">
+        AegisGrid AI
+      </a>
+
+      <nav aria-label="Primary navigation" class="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
+        <a href="#mission-control" class="hover:text-white hover:underline underline-offset-4 whitespace-nowrap shrink-0">Mission Control</a>
+        <a href="#spatial-viewport" class="hover:text-white hover:underline underline-offset-4 whitespace-nowrap shrink-0">Multi-Mode Maps</a>
+        <a href="#agent-pipeline" class="hover:text-white hover:underline underline-offset-4 whitespace-nowrap shrink-0">3-Agent Pipeline</a>
+        <a href="#diagnostics-export" class="hover:text-white hover:underline underline-offset-4 whitespace-nowrap shrink-0">Tests &amp; Exports</a>
+      </nav>
+
+      <div class="shrink-0">
+        <button id="header-run-btn" type="button" class="aegis-btn-primary">
+          Run Assessment
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="aegis-shell py-6 space-y-6">
+    <!-- Section 1: Mission Control & Operational Sector Setup -->
+    <section id="mission-control" aria-labelledby="mission-heading" class="aegis-surface p-5 space-y-5">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-800 pb-4">
+        <div class="space-y-1.5 max-w-3xl">
+          <p class="text-xs font-medium text-sky-400 tracking-wide">
+            India &amp; Tamil Nadu Disaster Assessment · ISRO NavIC / IRNSS Sub-10 m Positioning
+          </p>
+          <h1 id="mission-heading" class="text-2xl sm:text-3xl font-bold tracking-tight text-white" style="text-wrap: balance;">
+            Pan-India Hazard Recognition, NavIC Telemetry &amp; Relief Dispatch
+          </h1>
+          <p class="text-sm text-slate-300">
+            Strictly clamped to Indian territorial bounds (6.5°N–37.5°N, 68.0°E–97.5°E) with ISRO NavIC L5/S/L1 positioning and a 3-agent orchestration pipeline for NDMA, TNSDMA, OSDMA, ASDMA, USDMA, NDRF, SDRF, TANGEDCO, and TNFRS.
+          </p>
+        </div>
+
+        <div class="flex flex-col items-start lg:items-end gap-1.5 shrink-0">
+          <div id="pipeline-status" role="status" aria-live="polite" class="font-mono text-xs text-slate-100 bg-[#0b1220] border border-slate-700/80 rounded-md px-3 py-2 tabular-nums">
+            Ready · Deterministic Local Mode · Chennai Coast (TN)
+          </div>
+          <p id="action-feedback" role="status" aria-live="polite" class="font-mono text-xs text-sky-300 tabular-nums min-h-[1rem]">
+            Cache entries: 0 · Engine: Deterministic
+          </p>
+        </div>
+      </div>
+
+      <!-- Sector Filter & Operational Presets -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <span class="text-xs font-semibold text-slate-300">
+            Operational Disaster Sectors (Tamil Nadu &amp; Pan-India)
+          </span>
+          <div class="aegis-seg-group" role="group" aria-label="Filter sectors by region">
+            <button type="button" class="aegis-seg-btn" data-region-filter="all" aria-pressed="true">All India (7)</button>
+            <button type="button" class="aegis-seg-btn" data-region-filter="tn" aria-pressed="false">Tamil Nadu Focus (4)</button>
+            <button type="button" class="aegis-seg-btn" data-region-filter="pan-india" aria-pressed="false">Broader India (3)</button>
+          </div>
+        </div>
+
+        <div id="sector-presets" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" role="group" aria-label="Sector presets">
+          <button type="button" class="aegis-btn-sector" data-sector="chennai" data-region="tn" aria-pressed="true">
+            <span class="text-sm font-semibold text-white">Chennai Coast (TN)</span>
+            <span class="font-mono text-xs text-slate-400 tabular-nums mt-0.5">13.0827°N, 80.2707°E · Estuarine Surge</span>
+          </button>
+          <button type="button" class="aegis-btn-sector" data-sector="cuddalore" data-region="tn" aria-pressed="false">
+            <span class="text-sm font-semibold text-white">Cuddalore / Nagapattinam (TN)</span>
+            <span class="font-mono text-xs text-slate-400 tabular-nums mt-0.5">11.7480°N, 79.7714°E · Cauvery Delta</span>
+          </button>
+          <button type="button" class="aegis-btn-sector" data-sector="madurai" data-region="tn" aria-pressed="false">
+            <span class="text-sm font-semibold text-white">Madurai / Tiruchirappalli (TN)</span>
+            <span class="font-mono text-xs text-slate-400 tabular-nums mt-0.5">10.3624°N, 78.4140°E · Vaigai Basin</span>
+          </button>
+          <button type="button" class="aegis-btn-sector" data-sector="coimbatore" data-region="tn" aria-pressed="false">
+            <span class="text-sm font-semibold text-white">Coimbatore / Western Ghats (TN/KL)</span>
+            <span class="font-mono text-xs text-slate-400 tabular-nums mt-0.5">11.0168°N, 76.9558°E · Ghat Landslip</span>
+          </button>
+          <button type="button" class="aegis-btn-sector" data-sector="puri" data-region="pan-india" aria-pressed="false">
+            <span class="text-sm font-semibold text-white">Puri / Odisha Coast (OD)</span>
+            <span class="font-mono text-xs text-slate-400 tabular-nums mt-0.5">19.8135°N, 85.8312°E · Cyclone Belt</span>
+          </button>
+          <button type="button" class="aegis-btn-sector" data-sector="guwahati" data-region="pan-india" aria-pressed="false">
+            <span class="text-sm font-semibold text-white">Guwahati / Brahmaputra (AS)</span>
+            <span class="font-mono text-xs text-slate-400 tabular-nums mt-0.5">26.1445°N, 91.7362°E · River Floodplain</span>
+          </button>
+          <button type="button" class="aegis-btn-sector" data-sector="joshimath" data-region="pan-india" aria-pressed="false">
+            <span class="text-sm font-semibold text-white">Joshimath / Himalaya Ghat (UK)</span>
+            <span class="font-mono text-xs text-slate-400 tabular-nums mt-0.5">30.5506°N, 79.5660°E · Slope Subsidence</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Configuration Controls -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
+        <div>
+          <label for="navic-mode-select" class="block text-xs font-semibold text-slate-300 mb-1.5">
+            ISRO NavIC / IRNSS Positioning Mode
+          </label>
+          <select id="navic-mode-select" class="aegis-input">
+            <option value="L5+S Dual-Frequency">L5+S Dual-Frequency (&lt; 2.5 m)</option>
+            <option value="NavIC High-Precision">NavIC High-Precision (&lt; 1.8 m)</option>
+            <option value="NavIC SBAS Assisted">NavIC SBAS Assisted (&lt; 4.5 m)</option>
+            <option value="IRNSS Standard">IRNSS Standard (&lt; 8.5 m)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="severity-bias-select" class="block text-xs font-semibold text-slate-300 mb-1.5">
+            Scenario Intensity Profile
+          </label>
+          <select id="severity-bias-select" class="aegis-input">
+            <option value="auto">Balanced Field Assessment</option>
+            <option value="critical">IMD Red Alert (Critical)</option>
+            <option value="high">Cyclone / Flood Watch (High)</option>
+            <option value="moderate">Post-Event Verification (Moderate)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="engine-mode-select" class="block text-xs font-semibold text-slate-300 mb-1.5">
+            Assessment Engine Mode
+          </label>
+          <select id="engine-mode-select" class="aegis-input">
+            <option value="deterministic">Deterministic Local / Demo Mode (Zero-Key)</option>
+            <option value="gemini">Live Gemini Mode (API Key Optional)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="recon-image-input" class="block text-xs font-semibold text-slate-300 mb-1.5">
+            Aerial / UAV Recon Image (Optional)
+          </label>
+          <div class="flex items-center gap-2">
+            <input id="recon-image-input" type="file" accept="image/*" class="aegis-input text-xs file:mr-2.5 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-slate-100 hover:file:bg-slate-700" />
+            <button id="clear-image-btn" type="button" class="aegis-btn-secondary px-2.5 py-2 text-xs">
+              Clear
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Field Notes & Optional Gemini Key / Model Controls -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+        <div class="lg:col-span-6">
+          <label for="field-notes-input" class="block text-xs font-semibold text-slate-300 mb-1.5">
+            Field Reconnaissance Notes &amp; Situation Report
+          </label>
+          <textarea id="field-notes-input" rows="2" class="aegis-input" placeholder="e.g., Waterlogging near Adyar bridge approach, 33kV feeder pole leaning, coastal surge breaching seawall...">NE Monsoon band active; rising water levels along Adyar arterial approach, substation feeder stress reported near relief camp, and coastal inundation risk on eastern frontage.</textarea>
+        </div>
+
+        <div class="lg:col-span-6 space-y-2.5">
+          <div id="gemini-key-panel" class="hidden grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+            <div class="sm:col-span-4">
+              <label for="gemini-model-select" class="block text-xs font-semibold text-slate-300 mb-1">
+                Gemini Model
+              </label>
+              <select id="gemini-model-select" class="aegis-input text-xs">
+                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+                <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+              </select>
+            </div>
+            <div class="sm:col-span-8">
+              <label for="gemini-api-key-input" class="block text-xs font-semibold text-slate-300 mb-1">
+                Gemini API Key (Sanitized ASCII in Browser LocalStorage)
+              </label>
+              <div class="flex items-center gap-2">
+                <input id="gemini-api-key-input" type="password" autocomplete="off" spellcheck="false" class="aegis-input font-mono text-xs" placeholder="Optional key (auto-fallback if blank)" />
+                <button id="save-key-btn" type="button" class="aegis-btn-secondary">Save</button>
+                <button id="forget-key-btn" type="button" class="aegis-btn-secondary">Clear</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-end gap-2.5">
+            <button id="reset-btn" type="button" class="aegis-btn-secondary">
+              Reset Sector
+            </button>
+            <button id="run-assessment-btn" type="button" class="aegis-btn-primary">
+              Execute 3-Agent Assessment
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Spatial Intelligence & Multi-Mode Tactical Maps -->
+    <section id="spatial-viewport" aria-labelledby="spatial-heading" class="aegis-surface p-5 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <div>
+          <h2 id="spatial-heading" class="text-lg font-bold text-white">
+            Spatial Intelligence &amp; Multi-Mode Operational Maps
+          </h2>
+          <p id="map-mode-description" class="text-xs text-slate-300 mt-0.5">
+            COP Map: Unified multi-agency command view with hazards, NavIC CEP rings, and response unit staging.
+          </p>
+        </div>
+
+        <div class="aegis-seg-group" role="group" aria-label="Map operational mode switcher">
+          <button type="button" class="aegis-seg-btn" data-map-mode="cop" aria-pressed="true">COP Map</button>
+          <button type="button" class="aegis-seg-btn" data-map-mode="technical" aria-pressed="false">Technical Map</button>
+          <button type="button" class="aegis-seg-btn" data-map-mode="situational" aria-pressed="false">Situational Awareness Map</button>
+        </div>
+      </div>
+
+      <div class="grid-cols-fallback-2">
+        <!-- Left: Tactical Scene Canvas -->
+        <article class="aegis-elevated p-4 space-y-3 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white">
+                Tactical Scene &amp; Hazard Detection Canvas
+              </h3>
+              <p id="canvas-subtitle" class="text-xs text-slate-400">
+                Chennai Coast (TN) · COP Map overlay · Click bounding box to focus
+              </p>
+            </div>
+            <button id="toggle-reticle-btn" type="button" class="aegis-btn-secondary text-xs py-1.5 px-2.5" aria-pressed="true">
+              Pause Reticle
+            </button>
+          </div>
+
+          <canvas id="tactical-canvas" width="760" height="420" aria-label="Tactical scene canvas displaying terrain schematic or uploaded reconnaissance image with ISRO NavIC targeting reticle and hazard bounding boxes"></canvas>
+
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300 pt-0.5">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs inline-block bg-sky-400"></span>flooded_corridor</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs inline-block bg-red-500"></span>damaged_structure</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs inline-block bg-amber-400"></span>blocked_arterial</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs inline-block bg-violet-400"></span>shelter_power_stress</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs inline-block bg-teal-400"></span>coastal_surge_zone</span>
+          </div>
+        </article>
+
+        <!-- Right: India-Bounded Leaflet Map -->
+        <article class="aegis-elevated p-4 space-y-3 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white">
+                India-Bounded ISRO NavIC Georeference Map
+              </h3>
+              <p id="map-subtitle" class="font-mono text-xs text-slate-400 tabular-nums">
+                Bounds: 6.5°–37.5°N, 68.0°–97.5°E · Mode: COP
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="fit-india-btn" type="button" class="aegis-btn-secondary text-xs py-1.5 px-2.5">
+                India View
+              </button>
+              <button id="focus-sector-btn" type="button" class="aegis-btn-secondary text-xs py-1.5 px-2.5">
+                Focus Sector
+              </button>
+            </div>
+          </div>
+
+          <div id="india-map" role="region" aria-label="Interactive map locked strictly to India bounds showing NavIC CEP circles, mode overlays, and detected hazards"></div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 font-mono tabular-nums pt-0.5">
+            <span id="navic-telemetry-bar">NavIC Lock: 9 SVs · HDOP 0.84 · L5+S Dual-Frequency</span>
+            <span id="map-mode-label" class="text-slate-400">Layer: Standard</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Section 3: 3-Agent Pipeline & Bilingual Dispatch Queue -->
+    <section id="agent-pipeline" aria-labelledby="pipeline-heading" class="aegis-surface p-5 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <div>
+          <h2 id="pipeline-heading" class="text-lg font-bold text-white">
+            3-Agent Assessment Pipeline &amp; Bilingual Dispatch Queue
+          </h2>
+          <p class="text-xs text-slate-400">
+            Sequential multi-agent pipeline across hazard classification, ISRO NavIC georeferencing, and India/Tamil Nadu agency relief routing.
+          </p>
+        </div>
+
+        <div class="aegis-seg-group" role="group" aria-label="Dispatch card advisory language">
+          <button id="global-lang-en-btn" type="button" class="aegis-seg-btn" aria-pressed="true">
+            All Cards: English
+          </button>
+          <button id="global-lang-ta-btn" type="button" class="aegis-seg-btn" aria-pressed="false">
+            All Cards: தமிழ் (Tamil)
+          </button>
+        </div>
+      </div>
+
+      <!-- 3-Agent Summary Strip -->
+      <div class="grid-cols-fallback-3">
+        <div class="aegis-elevated p-4 space-y-1.5">
+          <h3 class="text-xs font-semibold text-sky-400">Agent 1 · Hazard &amp; Damage Detector</h3>
+          <p id="agent1-headline" class="text-base font-bold text-white tabular-nums">—</p>
+          <p id="agent1-detail" class="text-xs text-slate-300">Classifies flooded_corridor, damaged_structure, blocked_arterial, shelter_power_stress, and coastal_surge_zone.</p>
+        </div>
+
+        <div class="aegis-elevated p-4 space-y-1.5">
+          <h3 class="text-xs font-semibold text-emerald-400">Agent 2 · ISRO NavIC Georeferencer</h3>
+          <p id="agent2-headline" class="text-base font-bold text-white tabular-nums">—</p>
+          <p id="agent2-detail" class="text-xs text-slate-300">Computes India-bounded coordinates, satellite lock, HDOP, and sub-10 m positional error.</p>
+        </div>
+
+        <div class="aegis-elevated p-4 space-y-1.5">
+          <h3 class="text-xs font-semibold text-amber-400">Agent 3 · Priority &amp; Relief Dispatch Planner</h3>
+          <p id="agent3-headline" class="text-base font-bold text-white tabular-nums">—</p>
+          <p id="agent3-detail" class="text-xs text-slate-300">Scores urgency (0–100), coordinates state &amp; national agencies, and generates Tamil/English advisories.</p>
+        </div>
+      </div>
+
+      <!-- Detection & Dispatch Cards Container -->
+      <div id="detections-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4" aria-live="polite"></div>
+    </section>
+
+    <!-- Section 4: Diagnostics, Self-Tests & Exports -->
+    <section id="diagnostics-export" aria-labelledby="diagnostics-heading" class="aegis-surface p-5 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+        <div>
+          <h2 id="diagnostics-heading" class="text-lg font-bold text-white">
+            Verification Self-Tests &amp; Geospatial Field Exports
+          </h2>
+          <p class="text-xs text-slate-400">
+            Verify India territorial clamping, XSS escaping, NavIC sub-10 m bounds, ASCII key sanitization, and export standard GeoJSON / CSV outputs.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button id="run-tests-btn" type="button" class="aegis-btn-primary">
+            Run Self-Tests
+          </button>
+          <button id="export-geojson-btn" type="button" class="aegis-btn-secondary">
+            Export GeoJSON
+          </button>
+          <button id="export-csv-btn" type="button" class="aegis-btn-secondary">
+            Export CSV
+          </button>
+        </div>
+      </div>
+
+      <div id="selftest-status" role="status" aria-live="polite" class="text-xs font-mono text-slate-300">
+        Self-tests ready. Click "Run Self-Tests" to execute all 5 verification suites.
+      </div>
+
+      <div id="selftest-results" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"></div>
+    </section>
+  </main>
+
+  <footer class="aegis-shell py-6 border-t border-slate-800/80 text-xs text-slate-400 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+    <span>AegisGrid AI · India &amp; Tamil Nadu Disaster Assessment Console</span>
+    <span class="font-mono tabular-nums">ISRO NavIC / IRNSS Reference Frame · India Bounds 6.5°–37.5°N, 68.0°–97.5°E</span>
+  </footer>
+
+  <!-- Single Leaflet JS CDN Script -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous"></script>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ------------------------------------------------------------------
+       * 1. EXPLICIT CONSTANTS & DOMAIN CONFIGURATION
+       * ------------------------------------------------------------------ */
+      var STORAGE_KEY = "aegisgrid_gemini_api_key";
+      var GEMINI_TIMEOUT_MS = 16000;
+      var ALLOWED_GEMINI_MODELS = Object.freeze(["gemini-3.5-flash-lite", "gemini-3.8-flash"]);
+
+      var INDIA_BOUNDS = Object.freeze({
+        minLat: 6.5,
+        maxLat: 37.5,
+        minLon: 68.0,
+        maxLon: 97.5
+      });
+
+      var VALID_CLASSES = Object.freeze([
+        "flooded_corridor",
+        "damaged_structure",
+        "blocked_arterial",
+        "shelter_power_stress",
+        "coastal_surge_zone"
+      ]);
+
+      var MAP_MODES = Object.freeze({
+        cop: {
+          id: "cop",
+          label: "COP Map",
+          desc: "COP Map (Common Operational Picture): Unified multi-agency command view with hazards, NavIC CEP rings, and response unit staging."
+        },
+        technical: {
+          id: "technical",
+          label: "Technical Map",
+          desc: "Technical Map: ISRO NavIC constellation telemetry with SV lock, HDOP, L5/S/L1 signal band, magnified CEP rings, and coordinate grid."
+        },
+        situational: {
+          id: "situational",
+          label: "Situational Awareness Map",
+          desc: "Situational Awareness Map: Highlights hazard severity tiers, impacted logistics corridors, and field recon context buffers."
+        }
+      });
+
+      var CLASS_META = Object.freeze({
+        flooded_corridor: {
+          label: "Flooded Corridor",
+          color: "#38bdf8",
+          badgeBg: "rgba(56, 189, 248, 0.15)",
+          agencies: ["TNSDMA", "NDRF", "SDRF", "WRD"]
+        },
+        damaged_structure: {
+          label: "Damaged Structure",
+          color: "#ef4444",
+          badgeBg: "rgba(239, 68, 68, 0.15)",
+          agencies: ["TNFRS", "NDRF", "District EOC", "PWD"]
+        },
+        blocked_arterial: {
+          label: "Blocked Arterial",
+          color: "#f59e0b",
+          badgeBg: "rgba(245, 158, 11, 0.15)",
+          agencies: ["Highways", "TNFRS", "SDRF", "Traffic Police"]
+        },
+        shelter_power_stress: {
+          label: "Shelter Power Stress",
+          color: "#a78bfa",
+          badgeBg: "rgba(167, 139, 250, 0.15)",
+          agencies: ["TANGEDCO", "TNSDMA", "Revenue Relief", "Health Dept"]
+        },
+        coastal_surge_zone: {
+          label: "Coastal Surge Zone",
+          color: "#2dd4bf",
+          badgeBg: "rgba(45, 212, 191, 0.15)",
+          agencies: ["TNSDMA", "Indian Coast Guard", "Fisheries", "NDRF"]
+        }
+      });
+
+      var NAVIC_MODES = Object.freeze({
+        "L5+S Dual-Frequency": {
+          name: "L5+S Dual-Frequency",
+          baseErrorM: 2.1,
+          hdopBase: 0.84,
+          svCount: 9,
+          band: "L5 (1176.45 MHz) + S (2492.03 MHz)"
+        },
+        "NavIC High-Precision": {
+          name: "NavIC High-Precision",
+          baseErrorM: 1.4,
+          hdopBase: 0.76,
+          svCount: 10,
+          band: "NVS-01 L1+L5+S Tri-Band"
+        },
+        "NavIC SBAS Assisted": {
+          name: "NavIC SBAS Assisted",
+          baseErrorM: 3.8,
+          hdopBase: 1.05,
+          svCount: 8,
+          band: "IRNSS + GAGAN SBAS Correction"
+        },
+        "IRNSS Standard": {
+          name: "IRNSS Standard",
+          baseErrorM: 6.4,
+          hdopBase: 1.38,
+          svCount: 7,
+          band: "IRNSS L5 Single-Frequency"
+        }
+      });
+
+      var SECTORS = Object.freeze({
+        chennai: {
+          id: "chennai",
+          region: "tn",
+          name: "Chennai Coast (TN)",
+          district: "Chennai & Tiruvallur Littoral, Tamil Nadu",
+          leadAuthority: "TNSDMA / GCC EOC",
+          lat: 13.0827,
+          lon: 80.2707,
+          zoom: 12,
+          terrain: "coastal_estuary",
+          defaultNotes: "NE Monsoon band active; rising water levels along Adyar arterial approach, substation feeder stress reported near relief camp, and coastal inundation risk on eastern frontage."
+        },
+        cuddalore: {
+          id: "cuddalore",
+          region: "tn",
+          name: "Cuddalore / Nagapattinam (TN)",
+          district: "Cauvery Delta Coastal Belt, Tamil Nadu",
+          lat: 11.7480,
+          lon: 79.7714,
+          zoom: 11,
+          terrain: "delta_surge",
+          defaultNotes: "Cyclonic surge pushing brackish water into Uppanar and Vellar distributaries; coastal embankment scour, fishing hamlet power outage, and ECR arterial blockage."
+        },
+        madurai: {
+          id: "madurai",
+          region: "tn",
+          name: "Madurai / Tiruchirappalli (TN)",
+          district: "Vaigai & Cauvery Interior Basin, Tamil Nadu",
+          lat: 10.3624,
+          lon: 78.4140,
+          zoom: 9,
+          terrain: "river_basin",
+          defaultNotes: "Heavy upstream reservoir release into Vaigai and Cauvery channels; low-level causeway submerged, structural abutment erosion, and relief shelter generator fuel stress."
+        },
+        coimbatore: {
+          id: "coimbatore",
+          region: "tn",
+          name: "Coimbatore / Western Ghats (TN/KL)",
+          district: "Nilgiri Foothills & Ghat Corridor, Tamil Nadu",
+          lat: 11.0168,
+          lon: 76.9558,
+          zoom: 11,
+          terrain: "ghat_terrain",
+          defaultNotes: "Orographic cloudburst along Mettupalayam ghat hairpin bends; rockfall blocking NH arterial, 110kV tower footing slip, and hillside shelter communication stress."
+        },
+        puri: {
+          id: "puri",
+          region: "pan-india",
+          name: "Puri / Odisha Coast (OD)",
+          district: "Chilika–Puri Littoral Corridor, Odisha",
+          lat: 19.8135,
+          lon: 85.8312,
+          zoom: 11,
+          terrain: "coastal_estuary",
+          defaultNotes: "Severe cyclonic storm landfall corridor near Puri–Konark coast; storm surge breaching dune line, 33kV coastal feeder outage, and NH-316 relief artery blocked by fallen trees."
+        },
+        guwahati: {
+          id: "guwahati",
+          region: "pan-india",
+          name: "Guwahati / Brahmaputra (AS)",
+          district: "Kamrup Metro Brahmaputra Floodplain, Assam",
+          lat: 26.1445,
+          lon: 91.7362,
+          zoom: 11,
+          terrain: "river_basin",
+          defaultNotes: "Brahmaputra river above danger mark at Pandu gauge; low-lying ward inundation, embankment seepage, and relief camp DG backup stress across riverine islands."
+        },
+        joshimath: {
+          id: "joshimath",
+          region: "pan-india",
+          name: "Joshimath / Himalaya Ghat (UK)",
+          district: "Chamoli–Alaknanda Himalayan Corridor, Uttarakhand",
+          lat: 30.5506,
+          lon: 79.5660,
+          zoom: 12,
+          terrain: "ghat_terrain",
+          defaultNotes: "Intense Himalayan rain trigger causing NH-7 boulder slide, retaining wall shear, slope subsidence cracks, and sub-zero shelter power feeder interruption."
+        }
+      });
+
+      var CSV_HEADER = "id,object_class,damage_severity,latitude,longitude,navic_mode,est_error_m,priority_score,timestamp";
+
+      /* ------------------------------------------------------------------
+       * 2. SECURITY, SANITIZATION, CLAMPING & SERIALIZATION HELPERS
+       * ------------------------------------------------------------------ */
+      function escapeHTML(value) {
+        return String(value == null ? "" : value)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function sanitizeAsciiKey(rawKey) {
+        return String(rawKey == null ? "" : rawKey)
+          .replace(/[^\x20-\x7E]/g, "")
+          .trim();
+      }
+
+      function clampNumber(val, min, max, fallback) {
+        var num = Number(val);
+        if (!Number.isFinite(num)) return fallback;
+        if (num < min) return min;
+        if (num > max) return max;
+        return num;
+      }
+
+      function clampIndiaLatLon(lat, lon) {
+        var safeLat = clampNumber(lat, INDIA_BOUNDS.minLat, INDIA_BOUNDS.maxLat, SECTORS.chennai.lat);
+        var safeLon = clampNumber(lon, INDIA_BOUNDS.minLon, INDIA_BOUNDS.maxLon, SECTORS.chennai.lon);
+        return {
+          lat: Number(safeLat.toFixed(6)),
+          lon: Number(safeLon.toFixed(6))
+        };
+      }
+
+      function clampNavicError(errM) {
+        var clamped = clampNumber(errM, 0.5, 9.89, 2.4);
+        if (clamped >= 10) clamped = 9.89;
+        return Number(clamped.toFixed(2));
+      }
+
+      function clampPriorityScore(score) {
+        return Math.round(clampNumber(score, 0, 100, 50));
+      }
+
+      function hashString(input) {
+        var str = String(input || "");
+        var hash = 2166136261;
+        for (var i = 0; i < str.length; i++) {
+          hash ^= str.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        return (hash >>> 0).toString(16);
+      }
+
+      function csvEscape(cell) {
+        var s = String(cell == null ? "" : cell);
+        if (/[",\r\n]/.test(s)) {
+          return '"' + s.replace(/"/g, '""') + '"';
+        }
+        return s;
+      }
+
+      function buildGeoJSON(detections, meta) {
+        var items = Array.isArray(detections) ? detections : [];
+        var features = items.map(function (item) {
+          var coords = clampIndiaLatLon(item.latitude, item.longitude);
+          var safeErr = clampNavicError(item.est_error_m);
+          var safeScore = clampPriorityScore(item.priority_score);
+          var objClass = VALID_CLASSES.indexOf(item.object_class) !== -1 ? item.object_class : "flooded_corridor";
+          return {
+            type: "Feature",
+            geometry: {
+              type: "Point",
+              coordinates: [coords.lon, coords.lat]
+            },
+            properties: {
+              id: String(item.id || "AG-IN-00"),
+              object_class: objClass,
+              damage_severity: String(item.damage_severity || "Moderate"),
+              latitude: coords.lat,
+              longitude: coords.lon,
+              navic_mode: String(item.navic_mode || "L5+S Dual-Frequency"),
+              est_error_m: safeErr,
+              priority_score: safeScore,
+              urgency_tier: String(item.urgency_tier || "High Priority"),
+              agencies: Array.isArray(item.agencies) ? item.agencies : [],
+              summary_en: String(item.summary_en || ""),
+              advisory_ta: String(item.advisory_ta || ""),
+              timestamp: String(item.timestamp || new Date().toISOString())
+            }
+          };
+        });
+
+        return {
+          type: "FeatureCollection",
+          metadata: meta || {
+            system: "AegisGrid AI",
+            region: "India & Tamil Nadu",
+            crs: "WGS84 / ISRO NavIC IRNSS",
+            generated_at: new Date().toISOString()
+          },
+          features: features
+        };
+      }
+
+      function buildCSV(detections) {
+        var items = Array.isArray(detections) ? detections : [];
+        var rows = [CSV_HEADER];
+        for (var i = 0; i < items.length; i++) {
+          var item = items[i];
+          var coords = clampIndiaLatLon(item.latitude, item.longitude);
+          var safeErr = clampNavicError(item.est_error_m);
+          var safeScore = clampPriorityScore(item.priority_score);
+          var objClass = VALID_CLASSES.indexOf(item.object_class) !== -1 ? item.object_class : "flooded_corridor";
+          rows.push([
+            csvEscape(item.id || ("AG-IN-0" + (i + 1))),
+            csvEscape(objClass),
+            csvEscape(item.damage_severity || "Moderate"),
+            coords.lat.toFixed(6),
+            coords.lon.toFixed(6),
+            csvEscape(item.navic_mode || "L5+S Dual-Frequency"),
+            safeErr.toFixed(2),
+            String(safeScore),
+            csvEscape(item.timestamp || new Date().toISOString())
+          ].join(","));
+        }
+        return rows.join("\n");
+      }
+
+      function readStoredApiKey() {
+        try {
+          var raw = window.localStorage.getItem(STORAGE_KEY);
+          var cleaned = sanitizeAsciiKey(raw);
+          if (raw && raw !== cleaned) {
+            window.localStorage.setItem(STORAGE_KEY, cleaned);
+          }
+          return cleaned;
+        } catch (_err) {
+          return "";
+        }
+      }
+
+      function writeStoredApiKey(raw) {
+        var cleaned = sanitizeAsciiKey(raw);
+        try {
+          if (cleaned) {
+            window.localStorage.setItem(STORAGE_KEY, cleaned);
+          } else {
+            window.localStorage.removeItem(STORAGE_KEY);
+          }
+        } catch (_err) {
+          // Ignore storage restrictions cleanly
+        }
+        return cleaned;
+      }
+
+      /* ------------------------------------------------------------------
+       * 3. APPLICATION STATE & IN-MEMORY CACHE
+       * ------------------------------------------------------------------ */
+      var assessmentCache = new Map();
+      var state = {
+        sectorId: "chennai",
+        regionFilter: "all",
+        navicMode: "L5+S Dual-Frequency",
+        mapMode: "cop",
+        severityBias: "auto",
+        engineMode: "deterministic",
+        geminiModel: "gemini-3.5-flash-lite",
+        imageDataUrl: null,
+        imageMimeType: null,
+        imageHash: "no-image",
+        loadedImageObj: null,
+        assessment: null,
+        selectedDetectionId: null,
+        cardLangMap: {},
+        globalLang: "en",
+        reticleActive: true,
+        reticleAngle: 0,
+        canvasBoxes: [],
+        leafletMap: null,
+        leafletLayerGroup: null,
+        leafletTileFailed: false,
+        usingFallbackMap: false,
+        lastFeedbackMsg: "Engine: Deterministic Local / Demo Mode"
+      };
+
+      /* ------------------------------------------------------------------
+       * 4. DETERMINISTIC 3-AGENT PIPELINE & SCHEMA NORMALIZATION
+       * ------------------------------------------------------------------ */
+      var SECTOR_TEMPLATES = {
+        chennai: [
+          {
+            object_class: "flooded_corridor",
+            dLat: -0.014, dLon: -0.018, bbox: [0.14, 0.44, 0.28, 0.24],
+            baseScore: 91, severity: "Critical",
+            locationTag: "Adyar–Kotturpuram Arterial",
+            agencies: ["TNSDMA", "NDRF", "SDRF", "GCC"],
+            summary_en: "1.3 m floodwater accumulation along Adyar arterial underpass impeding ambulance and SDRF boat staging.",
+            action_steps_en: [
+              "Divert heavy relief vehicles via Anna Salai elevated corridor.",
+              "Deploy 2 high-capacity dewatering pumps and inflatable rescue craft at Kotturpuram."
+            ],
+            advisory_ta: "அடையாறு–கோட்டூர்புரம் தாழ்வான சாலையில் 1.3 மீட்டர் வெள்ள நீர் தேங்கியுள்ளது. ஆம்புலன்ஸ் மற்றும் மீட்பு வாகனங்களை அண்ணா சாலை மேம்பாலம் வழியாக திருப்பி, நீரிறைக்கும் பம்புகளை உடனடியாக இயக்கவும்."
+          },
+          {
+            object_class: "coastal_surge_zone",
+            dLat: 0.022, dLon: 0.021, bbox: [0.64, 0.26, 0.26, 0.34],
+            baseScore: 86, severity: "High",
+            locationTag: "Ennore–Kasimedu Littoral Front",
+            agencies: ["TNSDMA", "Indian Coast Guard", "Fisheries", "NDRF"],
+            summary_en: "Bay of Bengal tidal surge overtopping seawall revetment with backwater ingress into fishing settlements.",
+            action_steps_en: [
+              "Enforce immediate evacuation within 300 m littoral buffer to GCC cyclone shelter.",
+              "Coordinate Coast Guard & Fisheries shoreline patrol using NavIC sector waypoints."
+            ],
+            advisory_ta: "எண்ணூர்–காசிமேடு கடற்கரை தடுப்புச் சுவரைத் தாண்டி கடல் நீர் உட்புகுகிறது. கடலோரப் பகுதியிலிருந்து 300 மீட்டர் சுற்றளவில் உள்ள மக்களை உடனடியாக மாநகராட்சி புயல் பாதுகாப்பு மையத்திற்கு மாற்றவும்."
+          },
+          {
+            object_class: "shelter_power_stress",
+            dLat: -0.008, dLon: 0.006, bbox: [0.36, 0.21, 0.22, 0.21],
+            baseScore: 79, severity: "High",
+            locationTag: "Mylapore Relief Shelter & 33kV RMU",
+            agencies: ["TANGEDCO", "TNSDMA", "GCC Relief", "Health Dept"],
+            summary_en: "Ring-main distribution unit tripping under waterlogged feeder; shelter running on 4-hour diesel backup reserve.",
+            action_steps_en: [
+              "Dispatch TANGEDCO mobile isolation crew and 125 kVA backup DG set.",
+              "Verify medical cold-chain and VHF repeater battery autonomy at relief centre."
+            ],
+            advisory_ta: "மயிலாப்பூர் நிவாரண முகாம் அருகே 33kV மின் விநியோகப் பெட்டியில் பழுது ஏற்பட்டுள்ளது. TANGEDCO அவசர மின் குழுவையும் 125 kVA ஜெனரேட்டரையும் உடனடியாக முகாமிற்கு அனுப்பவும்."
+          },
+          {
+            object_class: "blocked_arterial",
+            dLat: 0.031, dLon: -0.011, bbox: [0.18, 0.14, 0.24, 0.18],
+            baseScore: 72, severity: "Moderate",
+            locationTag: "Washermanpet–Madhavaram Flyover Ramp",
+            agencies: ["TN Highways", "TNFRS", "SDRF", "Traffic Police"],
+            summary_en: "Uprooted avenue banyan and snapped LT overhead span obstructing two inbound logistics lanes.",
+            action_steps_en: [
+              "De-energize feeder before TNFRS chainsaw clearance squad enters carriageway.",
+              "Reopen southbound emergency lane within 45 minutes for medical supply convoy."
+            ],
+            advisory_ta: "வண்ணாரப்பேட்டை–மாதவரம் அணுகு சாலையில் மரம் மற்றும் மின் கம்பி விழுந்து போக்குவரத்து தடைபட்டுள்ளது. மின் இணைப்பைத் துண்டித்த பின் TNFRS குழு மூலம் 45 நிமிடங்களில் சாலையைச் சீரமைக்கவும்."
+          }
+        ],
+        cuddalore: [
+          {
+            object_class: "coastal_surge_zone",
+            dLat: -0.011, dLon: 0.024, bbox: [0.61, 0.22, 0.28, 0.36],
+            baseScore: 93, severity: "Critical",
+            locationTag: "Devanampattinam–Silver Beach Dyke",
+            agencies: ["TNSDMA", "NDRF", "Indian Coast Guard", "WRD"],
+            summary_en: "2.1 m storm surge cresting coastal sandbar and breaching northern embankment toward Uppanar backwaters.",
+            action_steps_en: [
+              "Stage NDRF swift-water rescue team at Cuddalore Old Town jetty.",
+              "Deploy interlocking sandbag & gabion reinforcement along breach mouth."
+            ],
+            advisory_ta: "தேவனாம்பட்டினம் கடற்கரை தடுப்பு மேட்டைத் தாண்டி 2.1 மீட்டர் உயர கடல் அலை உட்புகுந்துள்ளது. பழைய நகரப் பகுதியில் NDRF மீட்புக் குழுவை நிறுத்தி மணல் மூட்டைகள் கொண்டு உடைப்பைத் தடுக்கவும்."
+          },
+          {
+            object_class: "flooded_corridor",
+            dLat: 0.018, dLon: -0.016, bbox: [0.20, 0.45, 0.30, 0.25],
+            baseScore: 84, severity: "High",
+            locationTag: "Ponnaiyar–Gadilam Delta Link Road",
+            agencies: ["SDRF", "TNSDMA", "Revenue Dept", "Health Dept"],
+            summary_en: "Sheet flooding across 2.4 km delta corridor cutting off 6 agricultural hamlets from taluk hospital.",
+            action_steps_en: [
+              "Establish shallow-draft fibre boat shuttle between Semmandalam and coastal wards.",
+              "Deliver 72-hour dry ration and ORS kits via district revenue boat convoy."
+            ],
+            advisory_ta: "கெடிலம்–பெண்ணையாறு டெல்டா சாலையில் வெள்ள நீர் சூழ்ந்துள்ளதால் 6 கிராமங்களுக்கான தொடர்பு துண்டிக்கப்பட்டுள்ளது. மருத்துவ உதவி மற்றும் உணவுப் பொருட்களை படகுகள் மூலம் உடனடியாகக் கொண்டு செல்லவும்."
+          },
+          {
+            object_class: "damaged_structure",
+            dLat: -0.026, dLon: -0.008, bbox: [0.34, 0.16, 0.22, 0.22],
+            baseScore: 78, severity: "High",
+            locationTag: "Cuddalore OT Fish Auction & Cold Store",
+            agencies: ["TNFRS", "PWD", "Fisheries", "District EOC"],
+            summary_en: "Roof truss uplift and masonry wall shear detected on coastal cooperative storage facility.",
+            action_steps_en: [
+              "Cordon off 40 m structural collapse perimeter with TNFRS safety tape.",
+              "Transfer remaining ice-plant ammonia cylinders to secure inland depot."
+            ],
+            advisory_ta: "கடலூர் துறைமுக மீன் ஏலக் கட்டிடத்தின் கூரை மற்றும் சுவர் பலத்த காற்றால் சேதமடைந்துள்ளது. 40 மீட்டர் சுற்றளவில் பாதுகாப்பு வளையம் அமைத்து, அம்மோனியா சிலிண்டர்களைப் பாதுகாப்பாக அகற்றவும்."
+          },
+          {
+            object_class: "shelter_power_stress",
+            dLat: 0.009, dLon: 0.005, bbox: [0.46, 0.56, 0.21, 0.20],
+            baseScore: 74, severity: "Moderate",
+            locationTag: "SIPCOT–Semmandalam Multipurpose Shelter",
+            agencies: ["TANGEDCO", "TNSDMA", "TWAD Board"],
+            summary_en: "Substation trip leaving 420 evacuees reliant on single inverter bank; potable RO plant offline.",
+            action_steps_en: [
+              "Route TANGEDCO mobile transformer van and 10,000 L potable water tanker.",
+              "Synchronize VHF solar relay beacon with District EOC."
+            ],
+            advisory_ta: "செம்மண்டலம் பலநோக்குப் புயல் பாதுகாப்பு மையத்தில் மின்சாரம் துண்டிக்கப்பட்டு குடிநீர் சுத்திகரிப்பு இயந்திரம் முடங்கியுள்ளது. நடமாடும் மின்மாற்றி மற்றும் 10,000 லிட்டர் குடிநீர் டேங்கரை உடனடியாக அனுப்பவும்."
+          }
+        ],
+        madurai: [
+          {
+            object_class: "flooded_corridor",
+            dLat: -0.028, dLon: -0.032, bbox: [0.16, 0.42, 0.34, 0.24],
+            baseScore: 88, severity: "Critical",
+            locationTag: "Vaigai Causeway & Obulapadithurai Crossing",
+            agencies: ["TNSDMA", "SDRF", "WRD", "Madurai Corp"],
+            summary_en: "35,000 cusec reservoir discharge submerging low-level causeways and adjacent riverfront tenements.",
+            action_steps_en: [
+              "Barricade all Vaigai causeway ramps and broadcast loudspeaker warning.",
+              "Shift river-margin families to Corporation School relief camp."
+            ],
+            advisory_ta: "வைகை அணையிலிருந்து 35,000 கன அடி நீர் திறக்கப்பட்டதால் தரைப்பாலங்கள் மூழ்கியுள்ளன. அனைத்து அணுகு சாலைகளையும் மூடி, கரையோர மக்களை மாநகராட்சிப் பள்ளி நிவாரண முகாமிற்கு மாற்றவும்."
+          },
+          {
+            object_class: "damaged_structure",
+            dLat: 0.042, dLon: 0.025, bbox: [0.54, 0.22, 0.23, 0.22],
+            baseScore: 81, severity: "High",
+            locationTag: "NH-38 Culvert Wing-Wall (Melur Sector)",
+            agencies: ["NHAI", "PWD", "TNFRS", "District EOC"],
+            summary_en: "Scouring behind masonry wing-wall destabilizing eastbound culvert shoulder on NH-38 relief artery.",
+            action_steps_en: [
+              "Restrict axle load to single-lane light emergency vehicles only.",
+              "Mobilize NHAI & PWD structural inspection unit with boulder-crating."
+            ],
+            advisory_ta: "மேலூர் அருகே NH-38 நெடுஞ்சாலை சிறுபாலத்தின் பக்கவாட்டுச் சுவரில் மண் அரிப்பு ஏற்பட்டுள்ளது. கனரக வாகனங்களைத் தடை செய்து, அவசர ஊர்திகள் மட்டும் ஒருவழியாகச் செல்ல அனுமதிக்கவும்."
+          },
+          {
+            object_class: "blocked_arterial",
+            dLat: -0.015, dLon: 0.048, bbox: [0.26, 0.16, 0.24, 0.19],
+            baseScore: 73, severity: "Moderate",
+            locationTag: "Trichy–Madurai Ring Road Junction",
+            agencies: ["TN Highways", "SDRF", "Traffic Police"],
+            summary_en: "Flash-flood silt deposit and stalled freight vehicle blocking eastern ambulance bypass.",
+            action_steps_en: [
+              "Deploy municipal earthmover and recovery crane to clear right carriageway.",
+              "Maintain traffic diversion signage through SDRF road marshal team."
+            ],
+            advisory_ta: "திருச்சி–மதுரை சுற்றுச் சாலையில் மழை நீர் மண் படிவு மற்றும் பழுதான லாரியால் போக்குவரத்து முடங்கியுள்ளது. கிரேன் மற்றும் மண் அள்ளும் இயந்திரம் மூலம் ஆம்புலன்ஸ் வழித்தடத்தைத் திறக்கவும்."
+          },
+          {
+            object_class: "shelter_power_stress",
+            dLat: 0.014, dLon: -0.019, bbox: [0.58, 0.56, 0.23, 0.21],
+            baseScore: 68, severity: "Moderate",
+            locationTag: "Tiruchirappalli Central Relief Hub",
+            agencies: ["TANGEDCO", "TNSDMA", "Health Dept"],
+            summary_en: "Feeder voltage sag affecting vaccine refrigerator and emergency kitchen induction load.",
+            action_steps_en: [
+              "Prioritize feeder restoration via TANGEDCO Trichy Urban division.",
+              "Balance shelter load onto dedicated diesel backup bus."
+            ],
+            advisory_ta: "திருச்சி மத்திய நிவாரண மையத்தில் குறைந்த மின்னழுத்தம் காரணமாக தடுப்பூசி குளிர்பதனப் பெட்டி மற்றும் சமையலறை மின்சுமை பாதிக்கப்பட்டுள்ளது. உடனடியாக மாற்று மின் இணைப்பைச் சீரமைக்கவும்."
+          }
+        ],
+        coimbatore: [
+          {
+            object_class: "blocked_arterial",
+            dLat: 0.036, dLon: -0.024, bbox: [0.16, 0.28, 0.30, 0.24],
+            baseScore: 94, severity: "Critical",
+            locationTag: "Mettupalayam–Kallar Ghat Hairpin Bend 4",
+            agencies: ["TN Highways", "TNFRS", "NDRF", "Forest Dept"],
+            summary_en: "Saturated hillside debris flow depositing 180 cubic meters of boulders across ghat arterial.",
+            action_steps_en: [
+              "Halt uphill traffic at Kallar checkpost and clear stranded passenger buses.",
+              "Deploy TN Highways excavator & TNFRS slope-spotter before reopening."
+            ],
+            advisory_ta: "மேட்டுப்பாளையம்–கல்லாறு மலைப்பாதை 4-வது கொண்டைஊசி வளைவில் பாறைகள் சரிந்து சாலை முற்றிலும் துண்டிக்கப்பட்டுள்ளது. மலைப்பாதை போக்குவரத்தை நிறுத்தி, TNFRS கண்காணிப்புடன் பாறைகளை அகற்றவும்."
+          },
+          {
+            object_class: "damaged_structure",
+            dLat: 0.019, dLon: 0.021, bbox: [0.56, 0.18, 0.24, 0.24],
+            baseScore: 85, severity: "High",
+            locationTag: "Noyyal–Perur Retaining Embankment",
+            agencies: ["PWD", "SDRF", "TNSDMA", "District EOC"],
+            summary_en: "Gabion retaining wall bulging along steep stream bend adjacent to hillside residences.",
+            action_steps_en: [
+              "Evacuate 14 downhill households as precautionary measure.",
+              "Install NavIC-surveyed inclinometer pegs for continuous slip monitoring."
+            ],
+            advisory_ta: "நொய்யல்–பேரூர் ஓடைக் கரையின் தடுப்புச் சுவரில் விரிசல் மற்றும் சாய்வு கண்டறியப்பட்டுள்ளது. கீழ்ப்பகுதியில் உள்ள 14 குடும்பங்களைப் பாதுகாப்பான இடத்திற்கு மாற்றி தொடர் கண்காணிப்பு மேற்கொள்ளவும்."
+          },
+          {
+            object_class: "shelter_power_stress",
+            dLat: -0.022, dLon: -0.015, bbox: [0.48, 0.56, 0.25, 0.22],
+            baseScore: 80, severity: "High",
+            locationTag: "Siruvani Foothill 110kV Corridor",
+            agencies: ["TANGEDCO", "TNSDMA", "Revenue Relief"],
+            summary_en: "Tower footing erosion threatening primary 110kV feed to western foothill hospitals and camps.",
+            action_steps_en: [
+              "Switch load to alternate Palladam ring feeder via TANGEDCO SLDC.",
+              "Air-lift or haul sandbag stabilization cribbing to tower pad."
+            ],
+            advisory_ta: "சிறுவாணி அடிவார 110kV உயர் அழுத்த மின்கம்ப அடித்தளத்தில் மண் அரிப்பு ஏற்பட்டுள்ளது. TANGEDCO மூலம் மாற்று மின் வழித்தடத்தை இயக்கி மின்கம்ப அடித்தளத்தைப் பலப்படுத்தவும்."
+          },
+          {
+            object_class: "flooded_corridor",
+            dLat: -0.012, dLon: 0.028, bbox: [0.18, 0.62, 0.26, 0.20],
+            baseScore: 71, severity: "Moderate",
+            locationTag: "Ukkadam–Valankulam Tank Surplus Channel",
+            agencies: ["Coimbatore Corp", "SDRF", "WRD"],
+            summary_en: "Surplus weir overflow submerging service road and low-floor transit bay.",
+            action_steps_en: [
+              "Open sluice regulators to balance Valankulam–Singanallur cascade.",
+              "Post SDRF flood markers at service road entry points."
+            ],
+            advisory_ta: "உக்கடம்–வளங்குளம் ஏரி உபரிநீர் கால்வாய் நிரம்பி சர்வீஸ் சாலையில் வெள்ள நீர் பாய்கிறது. மதகுகளைச் சீராகத் திறந்து நீரை வெளியேற்றி போக்குவரத்து எச்சரிக்கைப் பலகைகளை வைக்கவும்."
+          }
+        ],
+        puri: [
+          {
+            object_class: "coastal_surge_zone",
+            dLat: -0.016, dLon: 0.024, bbox: [0.62, 0.22, 0.28, 0.36],
+            baseScore: 95, severity: "Critical",
+            locationTag: "Puri–Konark Marine Drive Surge Front",
+            agencies: ["OSDMA", "NDRF", "Indian Coast Guard", "ODRAF"],
+            summary_en: "2.6 m Bay of Bengal cyclone storm surge breaching coastal berm near Balukhand–Konark belt.",
+            action_steps_en: [
+              "Evacuate coastal wards to reinforced multipurpose cyclone shelters (MCS).",
+              "Stage NDRF & ODRAF inflatable boat detachments at Puri Sadar staging point."
+            ],
+            advisory_ta: "பூரி–கோனார்க் கடற்கரையில் 2.6 மீட்டர் புயல் கடல் அலை உயர்ந்துள்ளது. கடலோரப் பகுதி மக்களை உடனடியாகப் புயல் பாதுகாப்பு மையங்களுக்கு மாற்றி NDRF & ODRAF மீட்புப் படகுகளை நிறுத்தவும்."
+          },
+          {
+            object_class: "blocked_arterial",
+            dLat: 0.028, dLon: -0.018, bbox: [0.18, 0.18, 0.26, 0.20],
+            baseScore: 86, severity: "High",
+            locationTag: "NH-316 Puri–Bhubaneswar Relief Spine",
+            agencies: ["NHAI", "ODRAF", "Odisha Fire Service", "NDRF"],
+            summary_en: "Uprooted casuarina windbreaks and bent gantry blocking medical logistics convoy route.",
+            action_steps_en: [
+              "Deploy Odisha Fire Service & ODRAF hydraulic cutter squads from Pipili.",
+              "Clear single emergency medical corridor within 60 minutes."
+            ],
+            advisory_ta: "பூரி–புவனேஸ்வர் NH-316 நெடுஞ்சாலையில் மரங்கள் மற்றும் மின்கம்பங்கள் விழுந்து மருத்துவ வழித்தடம் தடைபட்டுள்ளது. 60 நிமிடங்களில் அவசரப் பாதையைத் திறக்கவும்."
+          },
+          {
+            object_class: "shelter_power_stress",
+            dLat: 0.008, dLon: -0.009, bbox: [0.40, 0.54, 0.22, 0.22],
+            baseScore: 81, severity: "High",
+            locationTag: "Chilika–Brahmagiri Cyclone Shelter Grid",
+            agencies: ["TPCODL", "OSDMA", "District EOC"],
+            summary_en: "33kV coastal overhead feeder tripped; 680 evacuees reliant on shelter battery & DG reserves.",
+            action_steps_en: [
+              "Dispatch TPCODL pole-restoration gang and mobile 160 kVA DG trailer.",
+              "Prioritize district hospital & shelter water-pumping loads."
+            ],
+            advisory_ta: "சிலிக்கா–பிரம்மகிரி புயல் பாதுகாப்பு மையத்தில் 33kV மின் இணைப்பு துண்டிக்கப்பட்டுள்ளது. 680 பேருக்கு தடையற்ற மின்சாரம் வழங்க 160 kVA நடமாடும் ஜெனரேட்டரை உடனடியாக அனுப்பவும்."
+          },
+          {
+            object_class: "flooded_corridor",
+            dLat: -0.022, dLon: -0.026, bbox: [0.14, 0.48, 0.27, 0.23],
+            baseScore: 76, severity: "High",
+            locationTag: "Bhargavi River Delta Approach",
+            agencies: ["OSDMA", "WRD Odisha", "ODRAF"],
+            summary_en: "Backwater tidal lock slowing Bhargavi drainage and submerging approach roads.",
+            action_steps_en: [
+              "Monitor NavIC-georeferenced gauge markers every 30 minutes.",
+              "Deliver solar lanterns and dry rations to cut-off delta panchayats."
+            ],
+            advisory_ta: "பார்கவி ஆற்று டெல்டா அணுகு சாலைகள் வெள்ள நீரில் மூழ்கியுள்ளன. NavIC அளவீடுகள் மூலம் நீர்மட்டத்தைத் தொடர்ந்து கண்காணித்து படகு மூலம் நிவாரணப் பொருட்களை வழங்கவும்."
+          }
+        ],
+        guwahati: [
+          {
+            object_class: "flooded_corridor",
+            dLat: 0.018, dLon: 0.022, bbox: [0.16, 0.40, 0.36, 0.26],
+            baseScore: 92, severity: "Critical",
+            locationTag: "Pandu–Fancy Bazar Brahmaputra Marginal Road",
+            agencies: ["ASDMA", "NDRF", "SDRF Assam", "IWAI"],
+            summary_en: "Brahmaputra river cresting 1.4 m above danger level, inundating urban drainage outfalls and riverfront road.",
+            action_steps_en: [
+              "Activate Pandu & Bharalu high-head sluice pumping stations.",
+              "Deploy SDRF motorized rescue boats across submerged riverbank wards."
+            ],
+            advisory_ta: "பிரம்மபுத்திரா ஆற்றில் அபாய அளவைத் தாண்டி 1.4 மீட்டர் கூடுதலாக வெள்ளம் பாய்கிறது. பாண்டு–ஃபேன்சி பஜார் பகுதிகளில் SDRF மீட்புப் படகுகள் மற்றும் நீரிறைக்கும் பம்புகளை உடனடியாக இயக்கவும்."
+          },
+          {
+            object_class: "damaged_structure",
+            dLat: -0.024, dLon: -0.019, bbox: [0.56, 0.20, 0.24, 0.22],
+            baseScore: 84, severity: "High",
+            locationTag: "Palashbari–Gumi Earthen Embankment Spur",
+            agencies: ["WRD Assam", "ASDMA", "NDRF"],
+            summary_en: "Active toe-scouring and seepage boils along 140 m stretch of Brahmaputra flood dyke.",
+            action_steps_en: [
+              "Place geo-textile porcupine spurs and sand-filled geo-bags immediately.",
+              "Alert downstream villages via ASDMA siren & NavIC geo-fenced SMS."
+            ],
+            advisory_ta: "பலஷ்பாரி–குமி மண் அணைக்கரையில் 140 மீட்டர் தூரத்திற்கு மண் அரிப்பு மற்றும் நீர் கசிவு கண்டறியப்பட்டுள்ளது. ஜியோ-பேக் மணல் மூட்டைகள் கொண்டு உடனடியாகக் கரையைப் பலப்படுத்தவும்."
+          },
+          {
+            object_class: "shelter_power_stress",
+            dLat: 0.009, dLon: -0.015, bbox: [0.46, 0.58, 0.23, 0.20],
+            baseScore: 78, severity: "High",
+            locationTag: "Kamrup Relief Camp & Sub-Station 4",
+            agencies: ["APDCL", "ASDMA", "Health Dept"],
+            summary_en: "Submerged cable trench forcing emergency shutdown of 11kV shelter feeder.",
+            action_steps_en: [
+              "Transfer camp load to elevated APDCL ring feeder.",
+              "Air-drop or boat-deliver 400 L diesel reserve & water purification tablets."
+            ],
+            advisory_ta: "காமரூப் நிவாரண முகாமின் 11kV மின்வடப் பாதையில் நீர் புகுந்ததால் மின்சாரம் நிறுத்தப்பட்டுள்ளது. மாற்று உயர்நிலை மின் வழித்தடம் மற்றும் டீசல் இருப்பை உடனடியாக வழங்கவும்."
+          },
+          {
+            object_class: "blocked_arterial",
+            dLat: -0.012, dLon: 0.031, bbox: [0.22, 0.16, 0.24, 0.18],
+            baseScore: 71, severity: "Moderate",
+            locationTag: "NH-27 Jalukbari–Khanapara Bypass",
+            agencies: ["NHAI", "Assam Police", "SDRF Assam"],
+            summary_en: "Hillside runoff washout narrowing NH-27 relief logistics corridor to single lane.",
+            action_steps_en: [
+              "Enforce convoy priority for NDRF & medical relief trucks.",
+              "Clear storm-drain culverts along Khanapara slope."
+            ],
+            advisory_ta: "NH-27 ஜலுக்பாரி–கானாபாரா புறவழிச்சாலையில் மலை மண் சரிவால் ஒருவழிப் போக்குவரத்து மட்டுமே இயங்குகிறது. NDRF மற்றும் மருத்துவ வாகனங்களுக்கு முன்னுரிமை அளிக்கவும்."
+          }
+        ],
+        joshimath: [
+          {
+            object_class: "damaged_structure",
+            dLat: 0.011, dLon: 0.014, bbox: [0.48, 0.22, 0.26, 0.24],
+            baseScore: 94, severity: "Critical",
+            locationTag: "Singhdhar–Marwari Subsidence Zone",
+            agencies: ["USDMA", "NDRF", "SDRF UK", "CBRC"],
+            summary_en: "Accelerating structural wall shear and ground fissures along terraced slope foundations.",
+            action_steps_en: [
+              "Evacuate red-tagged buildings immediately to Pipalkoti & Joshimath prefab shelters.",
+              "Lock NavIC High-Precision corner reflectors to track millimeter-scale creep."
+            ],
+            advisory_ta: "சிங்தார்–மார்வாரி சரிவு மண்டலத்தில் கட்டிடச் சுவர்களில் விரிசல்கள் அதிகரித்துள்ளன. சிவப்பு எச்சரிக்கை கட்டிடங்களில் உள்ள மக்களை உடனடியாகப் பாதுகாப்பான முகாம்களுக்கு மாற்றவும்."
+          },
+          {
+            object_class: "blocked_arterial",
+            dLat: -0.022, dLon: -0.018, bbox: [0.16, 0.26, 0.30, 0.24],
+            baseScore: 89, severity: "Critical",
+            locationTag: "NH-7 Helang–Marwari Slide Zone",
+            agencies: ["BRO", "ITBP", "SDRF UK", "USDMA"],
+            summary_en: "220-ton Himalayan rockslide severing NH-7 supply artery above Alaknanda gorge.",
+            action_steps_en: [
+              "Mobilize BRO heavy rock-breakers and excavator teams from Pipalkoti.",
+              "Maintain helicopter medevac landing zone clearance at Helipad Sector B."
+            ],
+            advisory_ta: "NH-7 ஹேலாங்–மார்வாரி மலைப்பாதையில் 220 டன் பாறைகள் சரிந்து போக்குவரத்து முற்றிலும் துண்டிக்கப்பட்டுள்ளது. BRO இயந்திரங்கள் மூலம் சாலையைத் திறக்கும் வரை ஹெலிகாப்டர் தளத்தைத் தயார் நிலையில் வைக்கவும்."
+          },
+          {
+            object_class: "shelter_power_stress",
+            dLat: 0.018, dLon: -0.011, bbox: [0.54, 0.56, 0.24, 0.21],
+            baseScore: 82, severity: "High",
+            locationTag: "Auli–Joshimath Winter Relief Camp",
+            agencies: ["UPCL", "USDMA", "ITBP"],
+            summary_en: "Sub-zero heating demand overloading damaged 33kV hill-line transformer.",
+            action_steps_en: [
+              "Deploy UPCL winterized mobile substation and solar-thermal heater kits.",
+              "Ensure medical oxygen & satellite backhaul continuity."
+            ],
+            advisory_ta: "ஜோஷிமத் குளிர்கால நிவாரண முகாமில் அதிக மின்சுமையால் 33kV மின்மாற்றி பாதிக்கப்பட்டுள்ளது. UPCL நடமாடும் துணை மின்நிலையம் மற்றும் சூரிய வெப்பக் கருவிகளை உடனடியாக வழங்கவும்."
+          },
+          {
+            object_class: "flooded_corridor",
+            dLat: -0.015, dLon: 0.022, bbox: [0.18, 0.60, 0.26, 0.20],
+            baseScore: 74, severity: "Moderate",
+            locationTag: "Alaknanda–Vishnuprayag Toe Channel",
+            agencies: ["USDMA", "CWC", "SDRF UK"],
+            summary_en: "Sub-surface spring discharge and glacial melt swelling gorge channel below road bench.",
+            action_steps_en: [
+              "Monitor turbidity and pore-water discharge via NavIC telemetry nodes.",
+              "Restrict pedestrian movement near toe-erosion bank."
+            ],
+            advisory_ta: "அலக்நந்தா–விஷ்ணுபிரயாக் பள்ளத்தாக்கு ஓடையில் பனி உருகு நீர் மற்றும் நிலத்தடி ஊற்று அதிகரித்துள்ளது. கரையோரப் பகுதிகளில் மக்கள் நடமாட்டத்தைத் தடை செய்து கண்காணிக்கவும்."
+          }
+        ]
+      };
+
+      function getIntensityDelta(severityBias) {
+        if (severityBias === "critical") return 7;
+        if (severityBias === "high") return 3;
+        if (severityBias === "moderate") return -8;
+        return 0;
+      }
+
+      function computeUrgencyTier(score) {
+        if (score >= 85) return "Immediate Dispatch";
+        if (score >= 70) return "High Priority";
+        if (score >= 50) return "Scheduled Relief";
+        return "Monitor";
+      }
+
+      function computeSeverityLabel(score, fallbackSeverity) {
+        if (score >= 86) return "Critical";
+        if (score >= 72) return "High";
+        if (score >= 52) return "Moderate";
+        return fallbackSeverity || "Low";
+      }
+
+      function runDeterministicPipeline(params) {
+        var sector = SECTORS[params.sectorId] || SECTORS.chennai;
+        var navicProfile = NAVIC_MODES[params.navicMode] || NAVIC_MODES["L5+S Dual-Frequency"];
+        var templates = SECTOR_TEMPLATES[sector.id] || SECTOR_TEMPLATES.chennai;
+        var notesLower = String(params.notes || "").toLowerCase();
+        var intensityDelta = getIntensityDelta(params.severityBias);
+        var nowIso = new Date().toISOString();
+
+        var detections = templates.map(function (tpl, idx) {
+          var noteBoost = 0;
+          if (tpl.object_class === "flooded_corridor" && /flood|water|rain|inundat|drain|river/.test(notesLower)) noteBoost += 4;
+          if (tpl.object_class === "shelter_power_stress" && /power|substation|feeder|33kv|110kv|11kv|shelter|grid|generator/.test(notesLower)) noteBoost += 5;
+          if (tpl.object_class === "blocked_arterial" && /block|tree|landslide|rock|road|bridge|nh|arterial/.test(notesLower)) noteBoost += 5;
+          if (tpl.object_class === "coastal_surge_zone" && /surge|coast|sea|tide|seawall|cyclone|beach/.test(notesLower)) noteBoost += 5;
+          if (tpl.object_class === "damaged_structure" && /damag|collaps|crack|wall|structure|building|culvert|subsidence/.test(notesLower)) noteBoost += 5;
+
+          var score = clampPriorityScore(tpl.baseScore + intensityDelta + noteBoost);
+          var coords = clampIndiaLatLon(sector.lat + tpl.dLat, sector.lon + tpl.dLon);
+          var jitterErr = ((idx % 3) - 1) * 0.28 + (params.imageDataUrl ? -0.15 : 0.12);
+          var estErrorM = clampNavicError(navicProfile.baseErrorM + jitterErr);
+          var hdop = Number(clampNumber(navicProfile.hdopBase + idx * 0.04, 0.65, 1.95, 0.95).toFixed(2));
+          var severityLabel = computeSeverityLabel(score, tpl.severity);
+          var classInfo = CLASS_META[tpl.object_class] || CLASS_META.flooded_corridor;
+
+          return {
+            id: "AG-" + sector.id.slice(0, 3).toUpperCase() + "-0" + (idx + 1),
+            location_name: tpl.locationTag,
+            object_class: tpl.object_class,
+            damage_severity: severityLabel,
+            confidence: Number(clampNumber(0.87 + (idx === 0 ? 0.07 : 0.02), 0.5, 0.99, 0.9).toFixed(2)),
+            bbox: tpl.bbox.slice(),
+            latitude: coords.lat,
+            longitude: coords.lon,
+            navic_mode: navicProfile.name,
+            sv_count: navicProfile.svCount,
+            hdop: hdop,
+            est_error_m: estErrorM,
+            priority_score: score,
+            urgency_tier: computeUrgencyTier(score),
+            agencies: (tpl.agencies || classInfo.agencies).slice(),
+            summary_en: tpl.summary_en,
+            action_steps_en: tpl.action_steps_en.slice(),
+            advisory_ta: tpl.advisory_ta,
+            timestamp: nowIso
+          };
+        });
+
+        detections.sort(function (a, b) {
+          return b.priority_score - a.priority_score;
+        });
+
+        var maxScore = detections.length ? detections[0].priority_score : 0;
+        var maxErr = detections.reduce(function (m, d) { return Math.max(m, d.est_error_m); }, 0);
+        var avgHdop = detections.length
+          ? Number((detections.reduce(function (s, d) { return s + d.hdop; }, 0) / detections.length).toFixed(2))
+          : navicProfile.hdopBase;
+
+        return {
+          engine_used: "Deterministic Local / Demo Mode",
+          fallback_reason: null,
+          sector_id: sector.id,
+          sector_name: sector.name,
+          lead_authority: sector.leadAuthority,
+          navic_mode: navicProfile.name,
+          navic_band: navicProfile.band,
+          sv_count: navicProfile.svCount,
+          avg_hdop: avgHdop,
+          max_error_m: clampNavicError(maxErr),
+          top_priority_score: clampPriorityScore(maxScore),
+          detections: detections,
+          generated_at: nowIso
+        };
+      }
+
+      function normalizeGeminiPayload(rawPayload, params, modelUsed) {
+        var sector = SECTORS[params.sectorId] || SECTORS.chennai;
+        var navicProfile = NAVIC_MODES[params.navicMode] || NAVIC_MODES["L5+S Dual-Frequency"];
+        var nowIso = new Date().toISOString();
+
+        if (!rawPayload || !Array.isArray(rawPayload.detections) || rawPayload.detections.length === 0) {
+          throw new Error("Gemini response missing detections array.");
+        }
+
+        var normalized = rawPayload.detections.slice(0, 6).map(function (item, idx) {
+          var rawClass = String(item.object_class || "").trim();
+          var safeClass = VALID_CLASSES.indexOf(rawClass) !== -1 ? rawClass : VALID_CLASSES[idx % VALID_CLASSES.length];
+          var classInfo = CLASS_META[safeClass];
+
+          var rawLat = Number(item.latitude);
+          var rawLon = Number(item.longitude);
+          if (!Number.isFinite(rawLat) || !Number.isFinite(rawLon)) {
+            rawLat = sector.lat + ((idx - 1.5) * 0.015);
+            rawLon = sector.lon + ((idx % 2 === 0 ? 1 : -1) * 0.016);
+          }
+          var coords = clampIndiaLatLon(rawLat, rawLon);
+          var estErrorM = clampNavicError(
+            Number.isFinite(Number(item.est_error_m)) ? Number(item.est_error_m) : navicProfile.baseErrorM
+          );
+          var score = clampPriorityScore(
+            Number.isFinite(Number(item.priority_score)) ? Number(item.priority_score) : (85 - idx * 7)
+          );
+          var sevRaw = String(item.damage_severity || "");
+          var severity = ["Critical", "High", "Moderate", "Low"].indexOf(sevRaw) !== -1
+            ? sevRaw
+            : computeSeverityLabel(score, "High");
+
+          var bbox = Array.isArray(item.bbox) && item.bbox.length === 4
+            ? [
+                clampNumber(item.bbox[0], 0.05, 0.72, 0.15 + idx * 0.14),
+                clampNumber(item.bbox[1], 0.08, 0.70, 0.2 + (idx % 2) * 0.25),
+                clampNumber(item.bbox[2], 0.12, 0.38, 0.22),
+                clampNumber(item.bbox[3], 0.12, 0.38, 0.20)
+              ]
+            : [
+                Number((0.12 + (idx % 3) * 0.26).toFixed(2)),
+                Number((0.16 + Math.floor(idx / 3) * 0.36).toFixed(2)),
+                0.24,
+                0.22
+              ];
+
+          var agencies = Array.isArray(item.agencies) && item.agencies.length
+            ? item.agencies.slice(0, 4).map(function (a) { return String(a).slice(0, 32); })
+            : classInfo.agencies.slice();
+
+          var actions = Array.isArray(item.action_steps_en) && item.action_steps_en.length
+            ? item.action_steps_en.slice(0, 3).map(function (s) { return String(s); })
+            : ["Dispatch closest NDMA/SDRF rapid assessment unit to NavIC waypoint."];
+
+          var tamilFallback = classInfo.label + " — " + sector.name + " பகுதியில் உடனடி ஆய்வு மற்றும் அவசர நிவாரண நடவடிக்கை மேற்கொள்ளவும்.";
+
+          return {
+            id: String(item.id || ("AG-GM-0" + (idx + 1))).slice(0, 20),
+            location_name: String(item.location_name || (sector.name + " Sector " + (idx + 1))).slice(0, 80),
+            object_class: safeClass,
+            damage_severity: severity,
+            confidence: Number(clampNumber(item.confidence, 0.5, 0.99, 0.91).toFixed(2)),
+            bbox: bbox,
+            latitude: coords.lat,
+            longitude: coords.lon,
+            navic_mode: navicProfile.name,
+            sv_count: navicProfile.svCount,
+            hdop: Number(clampNumber(item.hdop, 0.65, 1.95, navicProfile.hdopBase).toFixed(2)),
+            est_error_m: estErrorM,
+            priority_score: score,
+            urgency_tier: computeUrgencyTier(score),
+            agencies: agencies,
+            summary_en: String(item.summary_en || "Field hazard identified from reconnaissance input.").slice(0, 280),
+            action_steps_en: actions,
+            advisory_ta: String(item.advisory_ta || tamilFallback).slice(0, 360),
+            timestamp: nowIso
+          };
+        });
+
+        normalized.sort(function (a, b) {
+          return b.priority_score - a.priority_score;
+        });
+
+        var maxErr = normalized.reduce(function (m, d) { return Math.max(m, d.est_error_m); }, 0);
+        return {
+          engine_used: "Live Gemini Mode (" + modelUsed + ")",
+          fallback_reason: null,
+          sector_id: sector.id,
+          sector_name: sector.name,
+          lead_authority: sector.leadAuthority,
+          navic_mode: navicProfile.name,
+          navic_band: navicProfile.band,
+          sv_count: navicProfile.svCount,
+          avg_hdop: navicProfile.hdopBase,
+          max_error_m: clampNavicError(maxErr),
+          top_priority_score: normalized[0].priority_score,
+          detections: normalized,
+          generated_at: nowIso
+        };
+      }
+
+      async function runLiveGeminiPipeline(params, sanitizedKey) {
+        var sector = SECTORS[params.sectorId] || SECTORS.chennai;
+        var navicProfile = NAVIC_MODES[params.navicMode] || NAVIC_MODES["L5+S Dual-Frequency"];
+        var modelId = ALLOWED_GEMINI_MODELS.indexOf(params.geminiModel) !== -1
+          ? params.geminiModel
+          : "gemini-3.5-flash-lite";
+        var endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + modelId + ":generateContent";
+
+        var systemPrompt = [
+          "You are AegisGrid AI, a 3-agent disaster assessment engine for India and Tamil Nadu using ISRO NavIC positioning.",
+          "Return ONLY valid JSON matching the schema.",
+          "Restrict all coordinates strictly inside India (latitude 6.5..37.5, longitude 68.0..97.5) centered near " + sector.name + " (" + sector.lat + ", " + sector.lon + ").",
+          "Allowed object_class values: flooded_corridor, damaged_structure, blocked_arterial, shelter_power_stress, coastal_surge_zone.",
+          "Keep est_error_m strictly < 10.0 meters (around " + navicProfile.baseErrorM + " m for " + navicProfile.name + ").",
+          "Include authentic Tamil Unicode advisory in advisory_ta and Indian response agencies (NDMA, TNSDMA, OSDMA, ASDMA, USDMA, NDRF, SDRF, TANGEDCO, TNFRS, BRO) in agencies."
+        ].join(" ");
+
+        var userPrompt = "Sector: " + sector.name + " (" + sector.district + "). " +
+          "NavIC Mode: " + navicProfile.name + ". " +
+          "Map View Mode: " + params.mapMode + ". " +
+          "Intensity Profile: " + params.severityBias + ". " +
+          "Field Recon Notes: " + (params.notes || sector.defaultNotes) + ". " +
+          "Generate 4 distinct, realistic field hazard detections.";
+
+        var parts = [{ text: userPrompt }];
+        if (params.imageDataUrl && params.imageMimeType) {
+          var base64Split = params.imageDataUrl.split(",");
+          if (base64Split.length === 2 && base64Split[1]) {
+            parts.push({
+              inlineData: {
+                mimeType: params.imageMimeType,
+                data: base64Split[1]
+              }
+            });
+          }
+        }
+
+        var payload = {
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: parts }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                detections: {
+                  type: "ARRAY",
+                  items: {
+                    type: "OBJECT",
+                    properties: {
+                      id: { type: "STRING" },
+                      location_name: { type: "STRING" },
+                      object_class: { type: "STRING" },
+                      damage_severity: { type: "STRING" },
+                      confidence: { type: "NUMBER" },
+                      bbox: { type: "ARRAY", items: { type: "NUMBER" } },
+                      latitude: { type: "NUMBER" },
+                      longitude: { type: "NUMBER" },
+                      est_error_m: { type: "NUMBER" },
+                      hdop: { type: "NUMBER" },
+                      priority_score: { type: "INTEGER" },
+                      agencies: { type: "ARRAY", items: { type: "STRING" } },
+                      summary_en: { type: "STRING" },
+                      action_steps_en: { type: "ARRAY", items: { type: "STRING" } },
+                      advisory_ta: { type: "STRING" }
+                    },
+                    required: ["id", "object_class", "damage_severity", "latitude", "longitude", "est_error_m", "priority_score", "summary_en", "advisory_ta"]
+                  }
+                }
+              },
+              required: ["detections"]
+            }
+          }
+        };
+
+        var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        var timeoutId = controller ? window.setTimeout(function () { controller.abort(); }, GEMINI_TIMEOUT_MS) : null;
+
+        try {
+          var response = await fetch(endpoint + "?key=" + encodeURIComponent(sanitizedKey), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+            signal: controller ? controller.signal : undefined
+          });
+
+          if (!response.ok) {
+            throw new Error("HTTP " + response.status);
+          }
+
+          var json = await response.json();
+          var textOut = json && json.candidates && json.candidates[0] &&
+            json.candidates[0].content && json.candidates[0].content.parts &&
+            json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text;
+
+          if (!textOut) {
+            throw new Error("Empty model response");
+          }
+
+          var parsed = JSON.parse(textOut);
+          return normalizeGeminiPayload(parsed, params, modelId);
+        } finally {
+          if (timeoutId !== null) {
+            window.clearTimeout(timeoutId);
+          }
+        }
+      }
+
+      /* ------------------------------------------------------------------
+       * 5. TACTICAL SCENE CANVAS RENDERER (#tactical-canvas)
+       * ------------------------------------------------------------------ */
+      var canvasEl = document.getElementById("tactical-canvas");
+      var ctx = canvasEl ? canvasEl.getContext("2d") : null;
+
+      function drawSectorTerrain(c, w, h, terrainType, mapMode) {
+        var grad = c.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, "#070e1c");
+        grad.addColorStop(1, "#0b1729");
+        c.fillStyle = grad;
+        c.fillRect(0, 0, w, h);
+
+        // Coordinate grid density increases in Technical Map mode
+        var gridStep = mapMode === "technical" ? 40 : 65;
+        c.strokeStyle = mapMode === "technical" ? "rgba(56, 189, 248, 0.16)" : "rgba(148, 163, 184, 0.08)";
+        c.lineWidth = 1;
+        for (var gx = gridStep; gx < w; gx += gridStep) {
+          c.beginPath();
+          c.moveTo(gx, 0);
+          c.lineTo(gx, h);
+          c.stroke();
+        }
+        for (var gy = gridStep; gy < h; gy += gridStep) {
+          c.beginPath();
+          c.moveTo(0, gy);
+          c.lineTo(w, gy);
+          c.stroke();
+        }
+
+        if (terrainType === "coastal_estuary" || terrainType === "delta_surge") {
+          c.fillStyle = "rgba(14, 116, 144, 0.22)";
+          c.beginPath();
+          c.moveTo(w * 0.62, 0);
+          c.bezierCurveTo(w * 0.58, h * 0.35, w * 0.68, h * 0.65, w * 0.59, h);
+          c.lineTo(w, h);
+          c.lineTo(w, 0);
+          c.closePath();
+          c.fill();
+
+          c.strokeStyle = "rgba(45, 212, 191, 0.58)";
+          c.lineWidth = 2;
+          c.beginPath();
+          c.moveTo(w * 0.62, 0);
+          c.bezierCurveTo(w * 0.58, h * 0.35, w * 0.68, h * 0.65, w * 0.59, h);
+          c.stroke();
+
+          c.strokeStyle = "rgba(56, 189, 248, 0.44)";
+          c.lineWidth = 10;
+          c.lineCap = "round";
+          c.beginPath();
+          c.moveTo(0, h * 0.56);
+          c.bezierCurveTo(w * 0.25, h * 0.48, w * 0.44, h * 0.64, w * 0.63, h * 0.52);
+          c.stroke();
+
+          c.strokeStyle = "rgba(245, 158, 11, 0.48)";
+          c.lineWidth = 2.5;
+          c.setLineDash([8, 6]);
+          c.beginPath();
+          c.moveTo(w * 0.48, 0);
+          c.lineTo(w * 0.44, h);
+          c.stroke();
+          c.setLineDash([]);
+        } else if (terrainType === "river_basin") {
+          c.strokeStyle = "rgba(56, 189, 248, 0.45)";
+          c.lineWidth = 14;
+          c.lineCap = "round";
+          c.beginPath();
+          c.moveTo(0, h * 0.45);
+          c.bezierCurveTo(w * 0.32, h * 0.62, w * 0.65, h * 0.40, w, h * 0.58);
+          c.stroke();
+
+          c.strokeStyle = "rgba(245, 158, 11, 0.48)";
+          c.lineWidth = 2.5;
+          c.beginPath();
+          c.moveTo(w * 0.22, 0);
+          c.lineTo(w * 0.36, h);
+          c.moveTo(0, h * 0.24);
+          c.lineTo(w, h * 0.28);
+          c.stroke();
+        } else {
+          c.strokeStyle = "rgba(16, 185, 129, 0.28)";
+          c.lineWidth = 1.5;
+          for (var r = 1; r <= 6; r++) {
+            c.beginPath();
+            c.ellipse(w * 0.28, h * 0.32, r * 58, r * 36, -0.35, 0, Math.PI * 2);
+            c.stroke();
+          }
+          c.strokeStyle = "rgba(245, 158, 11, 0.55)";
+          c.lineWidth = 2.5;
+          c.beginPath();
+          c.moveTo(w * 0.08, h * 0.14);
+          c.lineTo(w * 0.38, h * 0.34);
+          c.lineTo(w * 0.20, h * 0.46);
+          c.lineTo(w * 0.46, h * 0.66);
+          c.lineTo(w * 0.88, h * 0.84);
+          c.stroke();
+
+          c.strokeStyle = "rgba(167, 139, 250, 0.48)";
+          c.setLineDash([5, 5]);
+          c.beginPath();
+          c.moveTo(w * 0.55, 0);
+          c.lineTo(w * 0.62, h);
+          c.stroke();
+          c.setLineDash([]);
+        }
+      }
+
+      function renderTacticalCanvas() {
+        if (!canvasEl || !ctx) return;
+        var rect = canvasEl.getBoundingClientRect();
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var w = Math.max(320, Math.round(rect.width || 720));
+        var h = Math.max(260, Math.round(rect.height || 400));
+
+        if (canvasEl.width !== w * dpr || canvasEl.height !== h * dpr) {
+          canvasEl.width = w * dpr;
+          canvasEl.height = h * dpr;
+        }
+
+        var sector = SECTORS[state.sectorId] || SECTORS.chennai;
+        var mapMode = state.mapMode || "cop";
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        if (state.loadedImageObj && state.loadedImageObj.complete && state.loadedImageObj.naturalWidth > 0) {
+          ctx.fillStyle = "#060b14";
+          ctx.fillRect(0, 0, w, h);
+          var img = state.loadedImageObj;
+          var scale = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+          var drawW = img.naturalWidth * scale;
+          var drawH = img.naturalHeight * scale;
+          ctx.drawImage(img, (w - drawW) / 2, (h - drawH) / 2, drawW, drawH);
+          ctx.fillStyle = "rgba(6, 11, 20, 0.25)";
+          ctx.fillRect(0, 0, w, h);
+        } else {
+          drawSectorTerrain(ctx, w, h, sector.terrain, mapMode);
+        }
+
+        var detections = (state.assessment && state.assessment.detections) ? state.assessment.detections : [];
+        state.canvasBoxes = [];
+
+        var targetCenter = { x: w * 0.5, y: h * 0.5 };
+        var eocPoint = { x: w * 0.10, y: h * 0.14 };
+
+        // COP Mode: Draw EOC staging node & dispatch vector lines
+        if (mapMode === "cop" && detections.length > 0) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.42)";
+          ctx.lineWidth = 1.25;
+          ctx.setLineDash([4, 4]);
+          for (var cIdx = 0; cIdx < detections.length; cIdx++) {
+            var d = detections[cIdx];
+            var dx = (d.bbox[0] + d.bbox[2] / 2) * w;
+            var dy = (d.bbox[1] + d.bbox[3] / 2) * h;
+            ctx.beginPath();
+            ctx.moveTo(eocPoint.x, eocPoint.y);
+            ctx.lineTo(dx, dy);
+            ctx.stroke();
+          }
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#0284c7";
+          ctx.beginPath();
+          ctx.arc(eocPoint.x, eocPoint.y, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#f8fafc";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = "#e2e8f0";
+          ctx.font = "600 10px 'JetBrains Mono', monospace";
+          ctx.fillText("EOC STAGING", eocPoint.x + 11, eocPoint.y + 4);
+          ctx.restore();
+        }
+
+        for (var i = 0; i < detections.length; i++) {
+          var det = detections[i];
+          var meta = CLASS_META[det.object_class] || CLASS_META.flooded_corridor;
+          var bx = det.bbox[0] * w;
+          var by = det.bbox[1] * h;
+          var bw = det.bbox[2] * w;
+          var bh = det.bbox[3] * h;
+          var cx = bx + bw / 2;
+          var cy = by + bh / 2;
+          var isSelected = det.id === state.selectedDetectionId;
+
+          state.canvasBoxes.push({ id: det.id, x: bx, y: by, w: bw, h: bh });
+          if (isSelected) targetCenter = { x: cx, y: cy };
+
+          // Situational Awareness Mode: Severity thermal buffer halo
+          if (mapMode === "situational") {
+            var sevRadius = det.damage_severity === "Critical" ? 56 : det.damage_severity === "High" ? 42 : 30;
+            ctx.fillStyle = det.damage_severity === "Critical"
+              ? "rgba(239, 68, 68, 0.16)"
+              : det.damage_severity === "High"
+                ? "rgba(245, 158, 11, 0.14)"
+                : "rgba(56, 189, 248, 0.12)";
+            ctx.beginPath();
+            ctx.arc(cx, cy, sevRadius, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Technical Mode: CEP ring + azimuth coordinate callout
+          if (mapMode === "technical") {
+            ctx.strokeStyle = "rgba(16, 185, 129, 0.65)";
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.arc(cx, cy, Math.max(16, det.est_error_m * 4.2), 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          ctx.fillStyle = meta.badgeBg;
+          ctx.fillRect(bx, by, bw, bh);
+
+          ctx.strokeStyle = meta.color;
+          ctx.lineWidth = isSelected ? 2.5 : 1.5;
+          ctx.strokeRect(bx, by, bw, bh);
+
+          var tick = 9;
+          ctx.lineWidth = isSelected ? 3 : 2;
+          ctx.beginPath();
+          ctx.moveTo(bx, by + tick); ctx.lineTo(bx, by); ctx.lineTo(bx + tick, by);
+          ctx.moveTo(bx + bw - tick, by); ctx.lineTo(bx + bw, by); ctx.lineTo(bx + bw, by + tick);
+          ctx.moveTo(bx, by + bh - tick); ctx.lineTo(bx, by + bh); ctx.lineTo(bx + tick, by + bh);
+          ctx.moveTo(bx + bw - tick, by + bh); ctx.lineTo(bx + bw, by + bh); ctx.lineTo(bx + bw, by + bh - tick);
+          ctx.stroke();
+
+          var labelText = mapMode === "technical"
+            ? (det.id + " · CEP " + det.est_error_m.toFixed(1) + "m")
+            : mapMode === "situational"
+              ? (det.id + " · " + det.damage_severity.toUpperCase())
+              : (det.id + " · " + det.priority_score + " · " + (det.agencies[0] || "NDMA"));
+
+          ctx.font = "600 11px 'JetBrains Mono', monospace";
+          var textWidth = ctx.measureText(labelText).width;
+          var tagY = by > 22 ? by - 20 : by + 2;
+          ctx.fillStyle = "rgba(9, 14, 26, 0.92)";
+          ctx.fillRect(bx, tagY, textWidth + 12, 18);
+          ctx.strokeStyle = meta.color;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx, tagY, textWidth + 12, 18);
+          ctx.fillStyle = "#f8fafc";
+          ctx.fillText(labelText, bx + 6, tagY + 13);
+        }
+
+        // Animated ISRO NavIC Targeting Reticle
+        var rx = targetCenter.x;
+        var ry = targetCenter.y;
+        var pulseRadius = 26 + Math.sin(state.reticleAngle * 2) * 3;
+
+        ctx.save();
+        ctx.translate(rx, ry);
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, pulseRadius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.rotate(state.reticleAngle);
+        ctx.strokeStyle = "rgba(45, 212, 191, 0.9)";
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, pulseRadius + 10, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.5)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(rx - 44, ry); ctx.lineTo(rx - 10, ry);
+        ctx.moveTo(rx + 10, ry); ctx.lineTo(rx + 44, ry);
+        ctx.moveTo(rx, ry - 44); ctx.lineTo(rx, ry - 10);
+        ctx.moveTo(rx, ry + 10); ctx.lineTo(rx, ry + 44);
+        ctx.stroke();
+
+        // Bottom HUD overlay
+        ctx.fillStyle = "rgba(9, 14, 26, 0.86)";
+        ctx.fillRect(10, h - 30, w - 20, 22);
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "500 11px 'JetBrains Mono', monospace";
+        var modeTitle = (MAP_MODES[mapMode] ? MAP_MODES[mapMode].label : "COP Map").toUpperCase();
+        var hudMsg = modeTitle + " · NAVIC: " + (state.assessment ? state.assessment.navic_mode : state.navicMode) +
+          " · " + sector.name.toUpperCase() +
+          " · CEP < " + (state.assessment ? state.assessment.max_error_m.toFixed(2) : "2.40") + " m";
+        ctx.fillText(hudMsg, 18, h - 15);
+
+        ctx.restore();
+      }
+
+      function animateReticle() {
+        var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (state.reticleActive && !reducedMotion) {
+          state.reticleAngle = (state.reticleAngle + 0.018) % (Math.PI * 2);
+        }
+        renderTacticalCanvas();
+        window.requestAnimationFrame(animateReticle);
+      }
+
+      /* ------------------------------------------------------------------
+       * 6. INDIA-BOUNDED LEAFLET MAP & OFFLINE SVG FALLBACK
+       * ------------------------------------------------------------------ */
+      function initMap() {
+        var mapContainer = document.getElementById("india-map");
+        var mapModeLabel = document.getElementById("map-mode-label");
+        if (!mapContainer) return;
+
+        if (typeof window.L === "undefined") {
+          state.usingFallbackMap = true;
+          if (mapModeLabel) mapModeLabel.textContent = "Layer: Offline India Schematic";
+          renderFallbackIndiaMap();
+          return;
+        }
+
+        try {
+          var indiaBounds = window.L.latLngBounds(
+            [INDIA_BOUNDS.minLat, INDIA_BOUNDS.minLon],
+            [INDIA_BOUNDS.maxLat, INDIA_BOUNDS.maxLon]
+          );
+
+          var map = window.L.map(mapContainer, {
+            center: [SECTORS.chennai.lat, SECTORS.chennai.lon],
+            zoom: SECTORS.chennai.zoom,
+            minZoom: 4,
+            maxZoom: 18,
+            maxBounds: indiaBounds,
+            maxBoundsViscosity: 1.0,
+            zoomControl: true
+          });
+
+          var tileErrors = 0;
+          var tileLayer = window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 18,
+            attribution: "&copy; OpenStreetMap · Bounded strictly to India"
+          });
+
+          tileLayer.on("tileerror", function () {
+            tileErrors += 1;
+            if (tileErrors >= 4 && !state.leafletTileFailed) {
+              state.leafletTileFailed = true;
+              if (mapModeLabel) mapModeLabel.textContent = "Layer: Offline Vector Overlay";
+              drawLeafletIndiaGridOverlay(map);
+            }
+          });
+
+          tileLayer.addTo(map);
+          state.leafletMap = map;
+          state.leafletLayerGroup = window.L.layerGroup().addTo(map);
+          if (mapModeLabel) mapModeLabel.textContent = "Layer: OSM (India Clamped)";
+        } catch (_err) {
+          state.usingFallbackMap = true;
+          if (mapModeLabel) mapModeLabel.textContent = "Layer: Offline India Schematic";
+          renderFallbackIndiaMap();
+        }
+      }
+
+      function drawLeafletIndiaGridOverlay(map) {
+        if (!window.L || !map) return;
+        var polyPoints = [
+          [8.08, 77.55], [10.28, 79.85], [13.08, 80.29], [16.50, 82.25],
+          [21.62, 87.52], [24.80, 92.80], [28.20, 96.20], [34.50, 77.80],
+          [32.50, 74.50], [23.80, 68.50], [19.07, 72.87], [12.91, 74.85], [8.08, 77.55]
+        ];
+        window.L.polygon(polyPoints, {
+          color: "#38bdf8",
+          weight: 1.5,
+          fillColor: "#0f172a",
+          fillOpacity: 0.35
+        }).addTo(map);
+      }
+
+      function renderFallbackIndiaMap() {
+        var mapContainer = document.getElementById("india-map");
+        if (!mapContainer) return;
+
+        var detections = (state.assessment && state.assessment.detections) ? state.assessment.detections : [];
+        var minLon = INDIA_BOUNDS.minLon;
+        var maxLon = INDIA_BOUNDS.maxLon;
+        var minLat = INDIA_BOUNDS.minLat;
+        var maxLat = INDIA_BOUNDS.maxLat;
+        var mapMode = state.mapMode || "cop";
+
+        function project(lat, lon) {
+          var x = ((lon - minLon) / (maxLon - minLon)) * 560 + 40;
+          var y = ((maxLat - lat) / (maxLat - minLat)) * 320 + 20;
+          return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
+        }
+
+        var outlineCoords = [
+          [8.08, 77.55], [9.28, 79.31], [11.74, 79.77], [13.08, 80.29], [15.9, 80.9],
+          [19.8, 85.8], [21.9, 88.2], [26.8, 92.7], [28.0, 96.0], [35.4, 77.5],
+          [32.6, 74.8], [27.0, 70.1], [23.6, 68.6], [20.7, 70.9], [18.9, 72.8],
+          [12.9, 74.8], [9.9, 76.2], [8.08, 77.55]
+        ];
+        var pathData = outlineCoords.map(function (pt, idx) {
+          var p = project(pt[0], pt[1]);
+          return (idx === 0 ? "M" : "L") + p.x + " " + p.y;
+        }).join(" ") + " Z";
+
+        var sector = SECTORS[state.sectorId] || SECTORS.chennai;
+        var sectorProj = project(sector.lat, sector.lon);
+
+        var extraSvg = "";
+        if (mapMode === "technical") {
+          for (var glon = 70; glon <= 95; glon += 5) {
+            var gx = project(20, glon).x;
+            extraSvg += '<line x1="' + gx + '" y1="15" x2="' + gx + '" y2="335" stroke="#38bdf8" stroke-opacity="0.16" stroke-dasharray="2 3" />';
+          }
+          for (var glat = 10; glat <= 35; glat += 5) {
+            var gy = project(glat, 80).y;
+            extraSvg += '<line x1="35" y1="' + gy + '" x2="605" y2="' + gy + '" stroke="#38bdf8" stroke-opacity="0.16" stroke-dasharray="2 3" />';
+          }
+        }
+
+        var markersSvg = detections.map(function (det) {
+          var coords = clampIndiaLatLon(det.latitude, det.longitude);
+          var p = project(coords.lat, coords.lon);
+          var meta = CLASS_META[det.object_class] || CLASS_META.flooded_corridor;
+          var isSel = det.id === state.selectedDetectionId;
+          var haloR = mapMode === "situational" ? 20 : mapMode === "technical" ? 16 : (isSel ? 16 : 11);
+          var copLine = mapMode === "cop"
+            ? '<line x1="' + sectorProj.x + '" y1="' + sectorProj.y + '" x2="' + p.x + '" y2="' + p.y + '" stroke="#38bdf8" stroke-opacity="0.4" stroke-dasharray="3 2" />'
+            : "";
+          return (
+            copLine +
+            '<g data-det-id="' + escapeHTML(det.id) + '" style="cursor:pointer;">' +
+              '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + haloR + '" fill="' + meta.color + '" fill-opacity="0.18" stroke="' + meta.color + '" stroke-width="1.2" stroke-dasharray="3 2"></circle>' +
+              '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + (isSel ? "6" : "4.5") + '" fill="' + meta.color + '" stroke="#090e1a" stroke-width="1.5"></circle>' +
+              '<text x="' + (p.x + 10) + '" y="' + (p.y + 4) + '" fill="#f8fafc" font-size="10" font-family="JetBrains Mono, monospace">' + escapeHTML(det.id) + '</text>' +
+            '</g>'
+          );
+        }).join("");
+
+        var modeTitle = MAP_MODES[mapMode] ? MAP_MODES[mapMode].label.toUpperCase() : "COP MAP";
+        mapContainer.innerHTML =
+          '<svg viewBox="0 0 640 360" width="100%" height="100%" role="img" aria-label="Offline India bounded NavIC map">' +
+            '<rect width="640" height="360" fill="#070d18" />' +
+            extraSvg +
+            '<path d="' + pathData + '" fill="#111c30" stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.65" />' +
+            markersSvg +
+            '<text x="16" y="344" fill="#94a3b8" font-size="11" font-family="JetBrains Mono, monospace">OFFLINE INDIA BOUNDED · ' + escapeHTML(modeTitle) + ' · 6.5°–37.5°N, 68.0°–97.5°E</text>' +
+          '</svg>';
+
+        var groups = mapContainer.querySelectorAll("[data-det-id]");
+        for (var i = 0; i < groups.length; i++) {
+          groups[i].addEventListener("click", function (evt) {
+            var id = evt.currentTarget.getAttribute("data-det-id");
+            selectDetection(id, false);
+          });
+        }
+      }
+
+      function updateMapMarkers(focusSelectedOnly) {
+        if (state.usingFallbackMap || !state.leafletMap || !state.leafletLayerGroup) {
+          renderFallbackIndiaMap();
+          return;
+        }
+
+        var map = state.leafletMap;
+        var group = state.leafletLayerGroup;
+        group.clearLayers();
+
+        var detections = (state.assessment && state.assessment.detections) ? state.assessment.detections : [];
+        var sector = SECTORS[state.sectorId] || SECTORS.chennai;
+        var mapMode = state.mapMode || "cop";
+        var selectedCoords = null;
+
+        // COP Mode: Plot District/State EOC staging hub & vector corridors
+        if (mapMode === "cop") {
+          var eocCoords = clampIndiaLatLon(sector.lat, sector.lon);
+          window.L.circleMarker([eocCoords.lat, eocCoords.lon], {
+            radius: 8,
+            color: "#ffffff",
+            weight: 2,
+            fillColor: "#0284c7",
+            fillOpacity: 0.9
+          }).addTo(group).bindTooltip("EOC Staging: " + escapeHTML(sector.leadAuthority), {
+            permanent: false,
+            className: "aegis-tooltip-dark"
+          });
+        }
+
+        // Technical Mode: Draw local NavIC graticule lines around active sector
+        if (mapMode === "technical") {
+          for (var g = -2; g <= 2; g++) {
+            var latLine = clampNumber(sector.lat + g * 0.02, INDIA_BOUNDS.minLat, INDIA_BOUNDS.maxLat, sector.lat);
+            var lonLine = clampNumber(sector.lon + g * 0.02, INDIA_BOUNDS.minLon, INDIA_BOUNDS.maxLon, sector.lon);
+            window.L.polyline([
+              [latLine, clampNumber(sector.lon - 0.06, INDIA_BOUNDS.minLon, INDIA_BOUNDS.maxLon, sector.lon)],
+              [latLine, clampNumber(sector.lon + 0.06, INDIA_BOUNDS.minLon, INDIA_BOUNDS.maxLon, sector.lon)]
+            ], { color: "#38bdf8", weight: 1, opacity: 0.35, dashArray: "3 4" }).addTo(group);
+            window.L.polyline([
+              [clampNumber(sector.lat - 0.06, INDIA_BOUNDS.minLat, INDIA_BOUNDS.maxLat, sector.lat), lonLine],
+              [clampNumber(sector.lat + 0.06, INDIA_BOUNDS.minLat, INDIA_BOUNDS.maxLat, sector.lat), lonLine]
+            ], { color: "#38bdf8", weight: 1, opacity: 0.35, dashArray: "3 4" }).addTo(group);
+          }
+        }
+
+        for (var i = 0; i < detections.length; i++) {
+          var det = detections[i];
+          var coords = clampIndiaLatLon(det.latitude, det.longitude);
+          var errM = clampNavicError(det.est_error_m);
+          var meta = CLASS_META[det.object_class] || CLASS_META.flooded_corridor;
+          var isSelected = det.id === state.selectedDetectionId;
+
+          if (isSelected) {
+            selectedCoords = coords;
+          }
+
+          // COP Mode: Line from EOC staging hub to hazard
+          if (mapMode === "cop") {
+            window.L.polyline([[sector.lat, sector.lon], [coords.lat, coords.lon]], {
+              color: meta.color,
+              weight: isSelected ? 2 : 1.2,
+              opacity: 0.55,
+              dashArray: "5 5"
+            }).addTo(group);
+          }
+
+          // Situational Awareness Mode: Impacted radius zone by severity tier
+          if (mapMode === "situational") {
+            var impactMeters = det.damage_severity === "Critical" ? 950 : det.damage_severity === "High" ? 650 : 400;
+            window.L.circle([coords.lat, coords.lon], {
+              radius: impactMeters,
+              color: meta.color,
+              weight: 1,
+              dashArray: "4 4",
+              fillColor: meta.color,
+              fillOpacity: 0.12
+            }).addTo(group);
+          }
+
+          // True sub-10 m ISRO NavIC CEP uncertainty ring
+          window.L.circle([coords.lat, coords.lon], {
+            radius: errM,
+            color: mapMode === "technical" ? "#10b981" : meta.color,
+            weight: 1.5,
+            fillColor: mapMode === "technical" ? "#10b981" : meta.color,
+            fillOpacity: 0.28
+          }).addTo(group);
+
+          var marker = window.L.circleMarker([coords.lat, coords.lon], {
+            radius: isSelected ? 11 : (mapMode === "technical" ? 8 : 7),
+            color: meta.color,
+            weight: isSelected ? 2.5 : 1.5,
+            fillColor: meta.color,
+            fillOpacity: isSelected ? 0.45 : 0.28
+          }).addTo(group);
+
+          if (mapMode === "technical") {
+            marker.bindTooltip(escapeHTML(det.id) + " · " + errM.toFixed(2) + "m", {
+              permanent: true,
+              direction: "right",
+              className: "aegis-tooltip-dark"
+            });
+          }
+
+          marker.bindPopup(
+            '<div style="min-width:220px;">' +
+              '<div style="font-family:JetBrains Mono,monospace;font-size:11px;color:#38bdf8;">' + escapeHTML(det.id) + ' · ' + escapeHTML(det.navic_mode) + '</div>' +
+              '<div style="font-weight:700;font-size:13px;margin:2px 0;">' + escapeHTML(det.location_name) + '</div>' +
+              '<div style="font-size:12px;color:#cbd5e1;">Class: ' + escapeHTML(det.object_class) + ' · ' + escapeHTML(det.damage_severity) + ' (' + escapeHTML(det.priority_score) + '/100)</div>' +
+              '<div style="font-size:11px;color:#cbd5e1;margin-top:2px;">Agencies: ' + escapeHTML(det.agencies.join(", ")) + '</div>' +
+              '<div style="font-family:JetBrains Mono,monospace;font-size:11px;color:#94a3b8;margin-top:4px;">' +
+                coords.lat.toFixed(5) + '°N, ' + coords.lon.toFixed(5) + '°E · CEP ' + errM.toFixed(2) + ' m' +
+              '</div>' +
+            '</div>'
+          ).on("click", (function (detId) {
+            return function () {
+              selectDetection(detId, true);
+            };
+          })(det.id));
+        }
+
+        if (focusSelectedOnly && selectedCoords) {
+          map.setView([selectedCoords.lat, selectedCoords.lon], Math.max(map.getZoom(), 13), { animate: true });
+        } else {
+          map.setView([sector.lat, sector.lon], sector.zoom, { animate: true });
+        }
+      }
+
+      /* ------------------------------------------------------------------
+       * 7. DOM RENDERING FOR 3-AGENT PIPELINE & BILINGUAL DISPATCH CARDS
+       * ------------------------------------------------------------------ */
+      function setActionFeedback(msg) {
+        state.lastFeedbackMsg = msg;
+        var el = document.getElementById("action-feedback");
+        if (el) {
+          el.textContent = "Cache entries: " + assessmentCache.size + " · " + msg;
+        }
+      }
+
+      function renderAssessmentUI(isCacheHit) {
+        var result = state.assessment;
+        if (!result) return;
+
+        var detections = result.detections || [];
+        var topDet = detections[0] || null;
+        var mapModeInfo = MAP_MODES[state.mapMode] || MAP_MODES.cop;
+
+        var statusEl = document.getElementById("pipeline-status");
+        if (statusEl) {
+          statusEl.textContent = (isCacheHit ? "Cached Hit · " : "Completed · ") +
+            result.engine_used + " · " + result.sector_name + " (" + detections.length + " hazards)";
+        }
+
+        if (result.fallback_reason) {
+          setActionFeedback("Fallback to Deterministic (" + result.fallback_reason + ")");
+        } else if (isCacheHit) {
+          setActionFeedback("Served instantly from Map cache (" + mapModeInfo.label + ")");
+        } else {
+          setActionFeedback("Engine: " + result.engine_used + " · View: " + mapModeInfo.label);
+        }
+
+        var mapSub = document.getElementById("map-subtitle");
+        if (mapSub) {
+          mapSub.textContent = "Bounds: 6.5°–37.5°N, 68.0°–97.5°E · View: " + mapModeInfo.label;
+        }
+
+        var mapDesc = document.getElementById("map-mode-description");
+        if (mapDesc) {
+          mapDesc.textContent = mapModeInfo.desc;
+        }
+
+        var telemetryEl = document.getElementById("navic-telemetry-bar");
+        if (telemetryEl) {
+          telemetryEl.textContent = "NavIC Lock: " + result.sv_count + " SVs · HDOP " +
+            result.avg_hdop.toFixed(2) + " · Max CEP " + result.max_error_m.toFixed(2) + " m (< 10 m)";
+        }
+
+        var canvasSub = document.getElementById("canvas-subtitle");
+        if (canvasSub) {
+          canvasSub.textContent = result.sector_name + " · " + mapModeInfo.label + " · " +
+            (state.loadedImageObj ? "Uploaded Recon Imagery" : "Terrain Schematic");
+        }
+
+        var a1Head = document.getElementById("agent1-headline");
+        var a1Det = document.getElementById("agent1-detail");
+        if (a1Head && a1Det) {
+          a1Head.textContent = detections.length + " Hazards Classified";
+          a1Det.textContent = "Detected classes: " + detections.map(function (d) { return d.object_class; }).join(", ") + ".";
+        }
+
+        var a2Head = document.getElementById("agent2-headline");
+        var a2Det = document.getElementById("agent2-detail");
+        if (a2Head && a2Det) {
+          a2Head.textContent = result.navic_mode + " · < " + result.max_error_m.toFixed(2) + " m";
+          a2Det.textContent = result.navic_band + " · " + result.sv_count + " SVs locked · Mean HDOP " + result.avg_hdop.toFixed(2) + " inside India bounds.";
+        }
+
+        var a3Head = document.getElementById("agent3-headline");
+        var a3Det = document.getElementById("agent3-detail");
+        if (a3Head && a3Det) {
+          a3Head.textContent = "Peak Priority " + result.top_priority_score + " / 100";
+          a3Det.textContent = topDet
+            ? ("Lead Authority: " + result.lead_authority + " · " + topDet.urgency_tier + " (" + topDet.agencies.join(", ") + ")")
+            : "No active dispatch items.";
+        }
+
+        var grid = document.getElementById("detections-grid");
+        if (!grid) return;
+
+        if (detections.length === 0) {
+          grid.innerHTML = '<div class="aegis-elevated p-5 text-sm text-slate-300">No hazards detected in current assessment.</div>';
+          return;
+        }
+
+        var cardsHtml = detections.map(function (det) {
+          var meta = CLASS_META[det.object_class] || CLASS_META.flooded_corridor;
+          var isSelected = det.id === state.selectedDetectionId;
+          var lang = state.cardLangMap[det.id] || state.globalLang || "en";
+          var coords = clampIndiaLatLon(det.latitude, det.longitude);
+          var errM = clampNavicError(det.est_error_m);
+          var score = clampPriorityScore(det.priority_score);
+
+          var stepsHtml = det.action_steps_en.map(function (step) {
+            return "<li>" + escapeHTML(step) + "</li>";
+          }).join("");
+
+          var narrativeBlock = lang === "ta"
+            ? '<div lang="ta" class="text-sm text-slate-100 leading-relaxed bg-[#0b1220] border border-slate-700/70 rounded-md p-3">' +
+                '<div class="text-xs font-semibold text-sky-400 mb-1">தமிழ் கள எச்சரிக்கை (Tamil Field Advisory)</div>' +
+                escapeHTML(det.advisory_ta) +
+              '</div>'
+            : '<div class="text-sm text-slate-200 leading-relaxed bg-[#0b1220] border border-slate-700/70 rounded-md p-3 space-y-2">' +
+                '<p>' + escapeHTML(det.summary_en) + '</p>' +
+                '<ul class="list-disc pl-5 text-xs text-slate-300 space-y-1">' + stepsHtml + '</ul>' +
+              '</div>';
+
+          return (
+            '<article data-card-id="' + escapeHTML(det.id) + '" class="aegis-elevated p-4 space-y-3 transition-colors ' +
+            (isSelected ? "border-sky-400 bg-[#152338]" : "hover:border-slate-600") + '">' +
+              '<div class="flex flex-wrap items-start justify-between gap-2">' +
+                '<div class="space-y-0.5">' +
+                  '<div class="flex flex-wrap items-center gap-2 text-xs text-slate-400 font-mono tabular-nums">' +
+                    '<span style="color:' + meta.color + ';font-weight:700;">' + escapeHTML(det.id) + '</span>' +
+                    '<span aria-hidden="true">·</span>' +
+                    '<span>' + escapeHTML(det.object_class) + '</span>' +
+                    '<span aria-hidden="true">·</span>' +
+                    '<span>' + escapeHTML(det.damage_severity) + '</span>' +
+                  '</div>' +
+                  '<h3 class="text-base font-bold text-white">' + escapeHTML(det.location_name) + '</h3>' +
+                '</div>' +
+                '<div class="text-right font-mono tabular-nums shrink-0">' +
+                  '<div class="text-lg font-bold text-white">' + score + '<span class="text-xs font-normal text-slate-400"> / 100</span></div>' +
+                  '<div class="text-xs text-amber-300">' + escapeHTML(det.urgency_tier) + '</div>' +
+                '</div>' +
+              '</div>' +
+
+              '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono tabular-nums text-slate-300">' +
+                '<div>NavIC: ' + coords.lat.toFixed(5) + '°N, ' + coords.lon.toFixed(5) + '°E</div>' +
+                '<div>CEP Error: ' + errM.toFixed(2) + ' m · HDOP ' + Number(det.hdop).toFixed(2) + '</div>' +
+              '</div>' +
+
+              narrativeBlock +
+
+              '<div class="flex flex-wrap items-center justify-between gap-2 pt-1">' +
+                '<div class="text-xs text-slate-300">' +
+                  '<span class="text-slate-400">Agencies: </span>' + escapeHTML(det.agencies.join(" · ")) +
+                '</div>' +
+                '<div class="flex items-center gap-2">' +
+                  '<button type="button" data-action="focus" data-id="' + escapeHTML(det.id) + '" class="aegis-btn-secondary text-xs py-1 px-2.5">' +
+                    'Locate on Map' +
+                  '</button>' +
+                  '<button type="button" data-action="toggle-lang" data-id="' + escapeHTML(det.id) + '" class="aegis-btn-secondary text-xs py-1 px-2.5" aria-pressed="' + (lang === "ta" ? "true" : "false") + '">' +
+                    (lang === "ta" ? "Switch to English" : "தமிழ் Advisory") +
+                  '</button>' +
+                '</div>' +
+              '</div>' +
+            '</article>'
+          );
+        }).join("");
+
+        grid.innerHTML = cardsHtml;
+
+        var focusBtns = grid.querySelectorAll('[data-action="focus"]');
+        for (var i = 0; i < focusBtns.length; i++) {
+          focusBtns[i].addEventListener("click", function (evt) {
+            var id = evt.currentTarget.getAttribute("data-id");
+            selectDetection(id, false);
+          });
+        }
+
+        var langBtns = grid.querySelectorAll('[data-action="toggle-lang"]');
+        for (var j = 0; j < langBtns.length; j++) {
+          langBtns[j].addEventListener("click", function (evt) {
+            var id = evt.currentTarget.getAttribute("data-id");
+            var current = state.cardLangMap[id] || state.globalLang || "en";
+            state.cardLangMap[id] = current === "ta" ? "en" : "ta";
+            renderAssessmentUI(isCacheHit);
+          });
+        }
+      }
+
+      function selectDetection(detId, skipMapPan) {
+        if (!detId) return;
+        state.selectedDetectionId = detId;
+        renderAssessmentUI(false);
+        renderTacticalCanvas();
+        updateMapMarkers(!skipMapPan);
+      }
+
+      /* ------------------------------------------------------------------
+       * 8. ASSESSMENT ORCHESTRATOR & IN-MEMORY CACHING
+       * ------------------------------------------------------------------ */
+      async function executeAssessment() {
+        var notesEl = document.getElementById("field-notes-input");
+        var statusEl = document.getElementById("pipeline-status");
+        var params = {
+          sectorId: state.sectorId,
+          navicMode: state.navicMode,
+          mapMode: state.mapMode,
+          severityBias: state.severityBias,
+          engineMode: state.engineMode,
+          geminiModel: state.geminiModel,
+          notes: notesEl ? notesEl.value : "",
+          imageDataUrl: state.imageDataUrl,
+          imageMimeType: state.imageMimeType,
+          imageHash: state.imageHash
+        };
+
+        var cacheKey = [
+          params.sectorId,
+          params.severityBias,
+          params.navicMode,
+          params.mapMode,
+          params.engineMode,
+          params.geminiModel,
+          params.notes.trim(),
+          params.imageHash
+        ].join("|");
+
+        if (assessmentCache.has(cacheKey)) {
+          var cached = assessmentCache.get(cacheKey);
+          state.assessment = cached;
+          state.selectedDetectionId = cached.detections[0] ? cached.detections[0].id : null;
+          renderAssessmentUI(true);
+          updateMapMarkers(false);
+          renderTacticalCanvas();
+          return;
+        }
+
+        if (statusEl) {
+          statusEl.textContent = "Running 3-Agent Pipeline (" +
+            (params.engineMode === "gemini" ? "Live Gemini: " + params.geminiModel : "Deterministic Local Mode") + ")...";
+        }
+
+        var result = null;
+        if (params.engineMode === "gemini") {
+          var keyInput = document.getElementById("gemini-api-key-input");
+          var rawKey = keyInput && keyInput.value ? keyInput.value : readStoredApiKey();
+          var sanitizedKey = sanitizeAsciiKey(rawKey);
+
+          if (!sanitizedKey) {
+            result = runDeterministicPipeline(params);
+            result.fallback_reason = "No API key provided";
+          } else {
+            try {
+              result = await runLiveGeminiPipeline(params, sanitizedKey);
+            } catch (err) {
+              result = runDeterministicPipeline(params);
+              result.fallback_reason = (err && err.message) ? err.message : "Live API unavailable";
+            }
+          }
+        } else {
+          result = runDeterministicPipeline(params);
+        }
+
+        assessmentCache.set(cacheKey, result);
+        state.assessment = result;
+        state.selectedDetectionId = result.detections[0] ? result.detections[0].id : null;
+
+        renderAssessmentUI(false);
+        updateMapMarkers(false);
+        renderTacticalCanvas();
+      }
+
+      /* ------------------------------------------------------------------
+       * 9. SELF-TEST SUITE (5 VERIFICATION CHECKS)
+       * ------------------------------------------------------------------ */
+      function runSelfTests(showFeedback) {
+        var tests = [];
+
+        // (a) India coordinate clamping
+        var outLow = clampIndiaLatLon(1.2, 50.0);
+        var outHigh = clampIndiaLatLon(45.9, 110.4);
+        var validIn = clampIndiaLatLon(13.0827, 80.2707);
+        var passCoords = (
+          outLow.lat === INDIA_BOUNDS.minLat &&
+          outLow.lon === INDIA_BOUNDS.minLon &&
+          outHigh.lat === INDIA_BOUNDS.maxLat &&
+          outHigh.lon === INDIA_BOUNDS.maxLon &&
+          Math.abs(validIn.lat - 13.0827) < 0.0001 &&
+          Math.abs(validIn.lon - 80.2707) < 0.0001
+        );
+        tests.push({
+          name: "(a) India Coordinate Clamping",
+          pass: passCoords,
+          detail: passCoords ? "Clamps out-of-bounds to 6.5..37.5°N, 68.0..97.5°E" : "Coordinate bounds check failed"
+        });
+
+        // (b) escapeHTML XSS neutralization
+        var xssSample = '<script>alert("xss")<\/script>&\'"';
+        var escaped = escapeHTML(xssSample);
+        var passXss = escaped.indexOf("<") === -1 &&
+          escaped.indexOf(">") === -1 &&
+          escaped.indexOf("&lt;script&gt;") !== -1 &&
+          escaped.indexOf("&quot;") !== -1 &&
+          escaped.indexOf("&#39;") !== -1;
+        tests.push({
+          name: "(b) escapeHTML XSS Neutralization",
+          pass: passXss,
+          detail: passXss ? "Neutralizes <, >, &, quotes safely" : "Escaping check failed"
+        });
+
+        // (c) NavIC error < 10 m
+        var errOver = clampNavicError(24.7);
+        var errUnder = clampNavicError(-3.1);
+        var errNaN = clampNavicError("invalid");
+        var passNavic = errOver < 10 && errUnder >= 0.5 && errUnder < 10 && errNaN < 10;
+        tests.push({
+          name: "(c) NavIC Error < 10 m",
+          pass: passNavic,
+          detail: passNavic ? "Clamped 24.7 -> " + errOver + " m (< 10 m)" : "NavIC sub-10 m check failed"
+        });
+
+        // (d) ASCII API key sanitization
+        var dirtyKey = "AIza\u0000Test\u200BKey\n123\u00E9!";
+        var cleanKey = sanitizeAsciiKey(dirtyKey);
+        var passKey = cleanKey === "AIzaTestKey123!" && /^[\x20-\x7E]*$/.test(cleanKey);
+        tests.push({
+          name: "(d) ASCII API Key Sanitization",
+          pass: passKey,
+          detail: passKey ? "Stripped non-ASCII & control chars" : "Sanitization check failed"
+        });
+
+        // (e) GeoJSON & CSV builders
+        var sampleDet = [{
+          id: "AG-TST-01",
+          object_class: "flooded_corridor",
+          damage_severity: "Critical",
+          latitude: 13.0827,
+          longitude: 80.2707,
+          navic_mode: "L5+S Dual-Frequency",
+          est_error_m: 2.1,
+          priority_score: 92,
+          timestamp: "2026-11-30T10:00:00.000Z"
+        }];
+        var geojson = buildGeoJSON(sampleDet);
+        var csv = buildCSV(sampleDet);
+        var csvLines = csv.split("\n");
+        var passExports = geojson.type === "FeatureCollection" &&
+          Array.isArray(geojson.features) &&
+          geojson.features.length === 1 &&
+          geojson.features[0].geometry.coordinates[0] === 80.2707 &&
+          csvLines.length === 2 &&
+          csvLines[0] === CSV_HEADER;
+        tests.push({
+          name: "(e) GeoJSON & CSV Builders",
+          pass: passExports,
+          detail: passExports ? "Valid FeatureCollection & CSV schema" : "Export builder check failed"
+        });
+
+        var passCount = tests.filter(function (t) { return t.pass; }).length;
+        var statusEl = document.getElementById("selftest-status");
+        if (statusEl) {
+          statusEl.textContent = "Self-Tests Executed: " + passCount + " / " + tests.length + " PASSED (" + new Date().toLocaleTimeString() + ")";
+        }
+
+        if (showFeedback) {
+          setActionFeedback("Self-tests completed: " + passCount + "/" + tests.length + " PASSED");
+        }
+
+        var container = document.getElementById("selftest-results");
+        if (container) {
+          container.innerHTML = tests.map(function (t) {
+            return (
+              '<div class="aegis-elevated p-3 space-y-1.5">' +
+                '<div class="flex items-center justify-between gap-2">' +
+                  '<span class="text-xs font-bold ' + (t.pass ? "text-emerald-400" : "text-red-400") + '">' +
+                    (t.pass ? "PASS" : "FAIL") +
+                  '</span>' +
+                  '<span class="font-mono text-[11px] text-slate-400">VERIFIED</span>' +
+                '</div>' +
+                '<div class="text-xs font-semibold text-white">' + escapeHTML(t.name) + '</div>' +
+                '<div class="text-[11px] text-slate-400">' + escapeHTML(t.detail) + '</div>' +
+              '</div>'
+            );
+          }).join("");
+        }
+      }
+
+      /* ------------------------------------------------------------------
+       * 10. FILE DOWNLOAD EXPORTS
+       * ------------------------------------------------------------------ */
+      function triggerDownload(filename, mimeType, content) {
+        try {
+          var blob = new Blob([content], { type: mimeType });
+          var url = URL.createObjectURL(blob);
+          var link = document.createElement("a");
+          link.href = url;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+          return true;
+        } catch (_err) {
+          return false;
+        }
+      }
+
+      /* ------------------------------------------------------------------
+       * 11. EVENT WIRING & INITIAL BOOT
+       * ------------------------------------------------------------------ */
+      function updateSectorButtonsUI() {
+        var btns = document.querySelectorAll("#sector-presets [data-sector]");
+        for (var i = 0; i < btns.length; i++) {
+          var btn = btns[i];
+          var id = btn.getAttribute("data-sector");
+          var region = btn.getAttribute("data-region");
+          btn.setAttribute("aria-pressed", id === state.sectorId ? "true" : "false");
+          if (state.regionFilter === "all" || region === state.regionFilter) {
+            btn.classList.remove("hidden");
+          } else {
+            btn.classList.add("hidden");
+          }
+        }
+      }
+
+      function updateMapModeButtonsUI() {
+        var btns = document.querySelectorAll("[data-map-mode]");
+        for (var i = 0; i < btns.length; i++) {
+          var mode = btns[i].getAttribute("data-map-mode");
+          btns[i].setAttribute("aria-pressed", mode === state.mapMode ? "true" : "false");
+        }
+      }
+
+      function wireEvents() {
+        var regionBtns = document.querySelectorAll("[data-region-filter]");
+        for (var rf = 0; rf < regionBtns.length; rf++) {
+          regionBtns[rf].addEventListener("click", function (evt) {
+            var filter = evt.currentTarget.getAttribute("data-region-filter") || "all";
+            state.regionFilter = filter;
+            for (var k = 0; k < regionBtns.length; k++) {
+              regionBtns[k].setAttribute("aria-pressed", regionBtns[k].getAttribute("data-region-filter") === filter ? "true" : "false");
+            }
+            // If current sector is hidden by filter, switch to first visible sector
+            var currentSector = SECTORS[state.sectorId];
+            if (filter !== "all" && currentSector && currentSector.region !== filter) {
+              state.sectorId = filter === "tn" ? "chennai" : "puri";
+              var notesEl = document.getElementById("field-notes-input");
+              if (notesEl) notesEl.value = SECTORS[state.sectorId].defaultNotes;
+              executeAssessment();
+            }
+            updateSectorButtonsUI();
+          });
+        }
+
+        var sectorBtns = document.querySelectorAll("#sector-presets [data-sector]");
+        for (var i = 0; i < sectorBtns.length; i++) {
+          sectorBtns[i].addEventListener("click", function (evt) {
+            var newSector = evt.currentTarget.getAttribute("data-sector");
+            if (!SECTORS[newSector]) return;
+            state.sectorId = newSector;
+            updateSectorButtonsUI();
+            var notesEl = document.getElementById("field-notes-input");
+            if (notesEl) {
+              notesEl.value = SECTORS[newSector].defaultNotes;
+            }
+            executeAssessment();
+          });
+        }
+
+        var mapModeBtns = document.querySelectorAll("[data-map-mode]");
+        for (var m = 0; m < mapModeBtns.length; m++) {
+          mapModeBtns[m].addEventListener("click", function (evt) {
+            var nextMode = evt.currentTarget.getAttribute("data-map-mode");
+            if (!MAP_MODES[nextMode]) return;
+            state.mapMode = nextMode;
+            updateMapModeButtonsUI();
+            executeAssessment();
+            setActionFeedback("Switched spatial view to " + MAP_MODES[nextMode].label);
+          });
+        }
+
+        var navicSelect = document.getElementById("navic-mode-select");
+        if (navicSelect) {
+          navicSelect.addEventListener("change", function () {
+            state.navicMode = navicSelect.value;
+            executeAssessment();
+          });
+        }
+
+        var sevSelect = document.getElementById("severity-bias-select");
+        if (sevSelect) {
+          sevSelect.addEventListener("change", function () {
+            state.severityBias = sevSelect.value;
+            executeAssessment();
+          });
+        }
+
+        var engineSelect = document.getElementById("engine-mode-select");
+        var keyPanel = document.getElementById("gemini-key-panel");
+        if (engineSelect) {
+          engineSelect.addEventListener("change", function () {
+            state.engineMode = engineSelect.value;
+            if (keyPanel) {
+              if (state.engineMode === "gemini") {
+                keyPanel.classList.remove("hidden");
+              } else {
+                keyPanel.classList.add("hidden");
+              }
+            }
+            executeAssessment();
+          });
+        }
+
+        var modelSelect = document.getElementById("gemini-model-select");
+        if (modelSelect) {
+          modelSelect.addEventListener("change", function () {
+            state.geminiModel = modelSelect.value;
+            if (state.engineMode === "gemini") {
+              executeAssessment();
+            }
+          });
+        }
+
+        var keyInput = document.getElementById("gemini-api-key-input");
+        if (keyInput) {
+          var stored = readStoredApiKey();
+          if (stored) keyInput.value = stored;
+        }
+
+        var saveKeyBtn = document.getElementById("save-key-btn");
+        if (saveKeyBtn) {
+          saveKeyBtn.addEventListener("click", function () {
+            if (!keyInput) return;
+            var saved = writeStoredApiKey(keyInput.value);
+            keyInput.value = saved;
+            setActionFeedback(saved
+              ? "Sanitized ASCII Gemini key saved in localStorage"
+              : "Empty key; automatic Deterministic fallback active");
+          });
+        }
+
+        var forgetKeyBtn = document.getElementById("forget-key-btn");
+        if (forgetKeyBtn) {
+          forgetKeyBtn.addEventListener("click", function () {
+            writeStoredApiKey("");
+            if (keyInput) keyInput.value = "";
+            setActionFeedback("Cleared Gemini API key from localStorage");
+          });
+        }
+
+        var imageInput = document.getElementById("recon-image-input");
+        if (imageInput) {
+          imageInput.addEventListener("change", function () {
+            var file = imageInput.files && imageInput.files[0];
+            if (!file) return;
+            var reader = new FileReader();
+            reader.onload = function (loadEvt) {
+              var dataUrl = loadEvt.target && loadEvt.target.result;
+              if (typeof dataUrl !== "string") return;
+              state.imageDataUrl = dataUrl;
+              state.imageMimeType = file.type || "image/jpeg";
+              state.imageHash = hashString(dataUrl.slice(0, 4096) + ":" + file.size);
+              var img = new Image();
+              img.onload = function () {
+                state.loadedImageObj = img;
+                executeAssessment();
+                setActionFeedback("Loaded UAV/aerial recon image (" + file.name + ")");
+              };
+              img.onerror = function () {
+                state.loadedImageObj = null;
+                executeAssessment();
+              };
+              img.src = dataUrl;
+            };
+            reader.readAsDataURL(file);
+          });
+        }
+
+        var clearImageBtn = document.getElementById("clear-image-btn");
+        if (clearImageBtn) {
+          clearImageBtn.addEventListener("click", function () {
+            state.imageDataUrl = null;
+            state.imageMimeType = null;
+            state.imageHash = "no-image";
+            state.loadedImageObj = null;
+            if (imageInput) imageInput.value = "";
+            executeAssessment();
+            setActionFeedback("Cleared reconnaissance image; restored sector terrain schematic");
+          });
+        }
+
+        var runBtns = [document.getElementById("run-assessment-btn"), document.getElementById("header-run-btn")];
+        for (var r = 0; r < runBtns.length; r++) {
+          if (runBtns[r]) {
+            runBtns[r].addEventListener("click", function () {
+              executeAssessment();
+            });
+          }
+        }
+
+        var resetBtn = document.getElementById("reset-btn");
+        if (resetBtn) {
+          resetBtn.addEventListener("click", function () {
+            state.sectorId = "chennai";
+            state.regionFilter = "all";
+            state.navicMode = "L5+S Dual-Frequency";
+            state.mapMode = "cop";
+            state.severityBias = "auto";
+            state.imageDataUrl = null;
+            state.imageMimeType = null;
+            state.imageHash = "no-image";
+            state.loadedImageObj = null;
+            if (navicSelect) navicSelect.value = state.navicMode;
+            if (sevSelect) sevSelect.value = state.severityBias;
+            if (imageInput) imageInput.value = "";
+            var notesEl = document.getElementById("field-notes-input");
+            if (notesEl) notesEl.value = SECTORS.chennai.defaultNotes;
+            for (var k = 0; k < regionBtns.length; k++) {
+              regionBtns[k].setAttribute("aria-pressed", regionBtns[k].getAttribute("data-region-filter") === "all" ? "true" : "false");
+            }
+            updateSectorButtonsUI();
+            updateMapModeButtonsUI();
+            executeAssessment();
+            setActionFeedback("Reset workspace to Chennai Coast (TN) & COP Map");
+          });
+        }
+
+        var toggleReticleBtn = document.getElementById("toggle-reticle-btn");
+        if (toggleReticleBtn) {
+          toggleReticleBtn.addEventListener("click", function () {
+            state.reticleActive = !state.reticleActive;
+            toggleReticleBtn.setAttribute("aria-pressed", state.reticleActive ? "true" : "false");
+            toggleReticleBtn.textContent = state.reticleActive ? "Pause Reticle" : "Resume Reticle";
+          });
+        }
+
+        if (canvasEl) {
+          canvasEl.addEventListener("click", function (evt) {
+            var rect = canvasEl.getBoundingClientRect();
+            var cx = evt.clientX - rect.left;
+            var cy = evt.clientY - rect.top;
+            for (var b = 0; b < state.canvasBoxes.length; b++) {
+              var box = state.canvasBoxes[b];
+              if (cx >= box.x && cx <= box.x + box.w && cy >= box.y && cy <= box.y + box.h) {
+                selectDetection(box.id, false);
+                break;
+              }
+            }
+          });
+        }
+
+        var fitIndiaBtn = document.getElementById("fit-india-btn");
+        if (fitIndiaBtn) {
+          fitIndiaBtn.addEventListener("click", function () {
+            if (state.leafletMap && window.L) {
+              state.leafletMap.fitBounds([[INDIA_BOUNDS.minLat, INDIA_BOUNDS.minLon], [INDIA_BOUNDS.maxLat, INDIA_BOUNDS.maxLon]]);
+              setActionFeedback("Map zoomed to pan-India territorial bounds");
+            }
+          });
+        }
+
+        var focusSectorBtn = document.getElementById("focus-sector-btn");
+        if (focusSectorBtn) {
+          focusSectorBtn.addEventListener("click", function () {
+            var sector = SECTORS[state.sectorId] || SECTORS.chennai;
+            if (state.leafletMap) {
+              state.leafletMap.setView([sector.lat, sector.lon], sector.zoom, { animate: true });
+              setActionFeedback("Map centered on " + sector.name);
+            }
+          });
+        }
+
+        var enAllBtn = document.getElementById("global-lang-en-btn");
+        var taAllBtn = document.getElementById("global-lang-ta-btn");
+        if (enAllBtn && taAllBtn) {
+          enAllBtn.addEventListener("click", function () {
+            state.globalLang = "en";
+            state.cardLangMap = {};
+            enAllBtn.setAttribute("aria-pressed", "true");
+            taAllBtn.setAttribute("aria-pressed", "false");
+            renderAssessmentUI(false);
+          });
+          taAllBtn.addEventListener("click", function () {
+            state.globalLang = "ta";
+            state.cardLangMap = {};
+            enAllBtn.setAttribute("aria-pressed", "false");
+            taAllBtn.setAttribute("aria-pressed", "true");
+            renderAssessmentUI(false);
+          });
+        }
+
+        var runTestsBtn = document.getElementById("run-tests-btn");
+        if (runTestsBtn) {
+          runTestsBtn.addEventListener("click", function () {
+            runSelfTests(true);
+          });
+        }
+
+        var exportGeoBtn = document.getElementById("export-geojson-btn");
+        if (exportGeoBtn) {
+          exportGeoBtn.addEventListener("click", function () {
+            var dets = state.assessment ? state.assessment.detections : [];
+            var geo = buildGeoJSON(dets, {
+              system: "AegisGrid AI",
+              sector: state.sectorId,
+              map_mode: state.mapMode,
+              navic_mode: state.navicMode,
+              exported_at: new Date().toISOString()
+            });
+            var ok = triggerDownload("aegisgrid-" + state.sectorId + ".geojson", "application/geo+json", JSON.stringify(geo, null, 2));
+            var statusEl = document.getElementById("selftest-status");
+            if (statusEl) {
+              statusEl.textContent = ok
+                ? "Exported GeoJSON FeatureCollection (" + dets.length + " features)."
+                : "GeoJSON export unavailable in current context.";
+            }
+          });
+        }
+
+        var exportCsvBtn = document.getElementById("export-csv-btn");
+        if (exportCsvBtn) {
+          exportCsvBtn.addEventListener("click", function () {
+            var dets = state.assessment ? state.assessment.detections : [];
+            var csvText = buildCSV(dets);
+            var ok = triggerDownload("aegisgrid-" + state.sectorId + ".csv", "text/csv;charset=utf-8", csvText);
+            var statusEl = document.getElementById("selftest-status");
+            if (statusEl) {
+              statusEl.textContent = ok
+                ? "Exported CSV (" + dets.length + " rows) with NavIC coordinates & priority scores."
+                : "CSV export unavailable in current context.";
+            }
+          });
+        }
+
+        window.addEventListener("resize", function () {
+          renderTacticalCanvas();
+          if (state.leafletMap) {
+            state.leafletMap.invalidateSize();
+          }
+        });
+      }
+
+      function init() {
+        try {
+          initMap();
+          wireEvents();
+          executeAssessment();
+          runSelfTests(false);
+          window.requestAnimationFrame(animateReticle);
+        } catch (err) {
+          var statusEl = document.getElementById("pipeline-status");
+          if (statusEl) {
+            statusEl.textContent = "Recovered initialization warning: " + (err && err.message ? err.message : "unknown error");
+          }
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
